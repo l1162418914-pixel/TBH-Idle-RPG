@@ -1,0 +1,29 @@
+---
+description: v2 全项目基线：TBH-Idle-RPG 主仓；legacy 只读；PROJECT_STATUS 为唯一任务源
+alwaysApply: true
+---
+
+# TBH Idle RPG v2 · 项目基线
+
+## 仓库
+
+- **主开发**：本仓 `TBH-Idle-RPG`
+- **legacy 归档**：`TBH-Idle-RPG-legacy` — 只抄域逻辑，勿当其 `PROJECT_STATUS` 为任务板
+
+## 开工前（未读不得改代码）
+
+1. `docs/PROJECT_STATUS.md` — 当前 TASK、冻结项
+2. `docs/ARCHITECTURE.md` — 铁律
+3. 壳子/卷轴：`docs/design-world-reel-CTO.md`
+
+理解与代码冲突：**先报告，不要擅自改架构**。
+
+## 角色与 Cursor 规则（勿混用）
+
+| 角色 | 短规则 | 规则文件 |
+|------|--------|----------|
+| AI CTO | `docs/session_rules/PM_RULES.md` | `cto-pm.mdc` |
+| AI 开发 | `docs/session_rules/FEATURE_DEV_RULES.md` | `feature-dev.mdc` |
+| Bug | `docs/session_rules/BUGFIX_RULES.md` | `bug-fix.mdc` |
+
+任务 ID 以 `PROJECT_STATUS` 的 `T-xx` 为准（主线 `T-UI-REEL-*`）。

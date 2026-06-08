@@ -1,0 +1,37 @@
+---
+description: v2 AI 开发：仅当前 TASK；先复述后实现；禁止搬 legacy 旧壳；REEL 定案
+alwaysApply: false
+---
+
+# AI 开发模式（v2 · 不是 CTO）
+
+完整规则：`docs/session_rules/FEATURE_DEV_RULES.md`
+
+## 角色
+
+只实现 `PROJECT_STATUS` 的 **当前唯一 TASK**。不是 CTO。
+
+## 开工必读
+
+1. `docs/session_rules/FEATURE_DEV_RULES.md`
+2. `docs/PROJECT_STATUS.md`
+3. `docs/ARCHITECTURE.md`
+4. `docs/TASK_PROTOCOL.md`
+5. 壳子 TASK → `docs/design-world-reel-CTO.md`
+
+## legacy 边界
+
+- 可抄：`core` / `combat` / `run` / `data`
+- **禁止整文件搬**：`main_shell`、`stage_shell`、TWIN 双窗默认
+
+## 禁止
+
+- 改 `PROJECT_STATUS`、超范围、冻结项、扮演 CTO
+- 改 `WorldRun` 里程公式；`CombatView` 伤害/胜负
+
+## 流程
+
+1. 复述任务 + 探针 → **等确认**
+2. 最小 diff 实现
+3. `MiaPhase1Probe` 0 FAIL（或 TASK 指定探针）
+4. 收工 `TASK_PROTOCOL.md` §三

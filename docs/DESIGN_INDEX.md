@@ -13,9 +13,9 @@
 
 | 会话 | 必读 |
 |------|------|
-| **CTO** | [PM_RULES.md](session_rules/PM_RULES.md) → [CTO.md](CTO.md) → [PROJECT_STATUS.md](PROJECT_STATUS.md) → [ARCHITECTURE.md](ARCHITECTURE.md) → worklog |
-| **开发 Agent** | [FEATURE_DEV_RULES.md](session_rules/FEATURE_DEV_RULES.md) → [PROJECT_STATUS.md](PROJECT_STATUS.md) → [ARCHITECTURE.md](ARCHITECTURE.md) → [TASK_PROTOCOL.md](TASK_PROTOCOL.md) → worklog |
-| **Bug 修复** | [BUGFIX_RULES.md](session_rules/BUGFIX_RULES.md) → [BUG_FIX_WORKFLOW.md](BUG_FIX_WORKFLOW.md) → … |
+| **AI CTO** | [session_rules/PM_RULES.md](session_rules/PM_RULES.md) → [CTO.md](CTO.md) → [PROJECT_STATUS.md](PROJECT_STATUS.md) → [design-world-reel-CTO.md](design-world-reel-CTO.md) → [ARCHITECTURE.md](ARCHITECTURE.md) |
+| **AI 开发** | [session_rules/FEATURE_DEV_RULES.md](session_rules/FEATURE_DEV_RULES.md) → [PROJECT_STATUS.md](PROJECT_STATUS.md) → [ARCHITECTURE.md](ARCHITECTURE.md) → [TASK_PROTOCOL.md](TASK_PROTOCOL.md) |
+| **Bug 修复** | [session_rules/BUGFIX_RULES.md](session_rules/BUGFIX_RULES.md) → [ARCHITECTURE.md](ARCHITECTURE.md) |
 
 全员基线：[ARCHITECTURE.md](ARCHITECTURE.md)。任务板：[PROJECT_STATUS.md](PROJECT_STATUS.md)。
 

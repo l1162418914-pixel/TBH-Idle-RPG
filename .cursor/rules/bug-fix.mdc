@@ -1,0 +1,10 @@
+---
+description: v2 Bug 修复：最小 diff；先分析后改码；不扩功能
+alwaysApply: false
+---
+
+# Bug 修复（v2）
+
+完整规则：`docs/session_rules/BUGFIX_RULES.md`
+
+先读 `PROJECT_STATUS` 冻结项与 `ARCHITECTURE` 铁律。确认根因后再改代码。不修改 `PROJECT_STATUS`（除非 CTO 授权）。

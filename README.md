@@ -12,6 +12,16 @@ Godot **4.2+** · 从域逻辑取经 legacy，**壳子按 WORLD-REEL 重写**。
 2. 当前入口：`scenes/CharacterCreate.tscn`（存档/创角后切 `scenes/main.tscn` 待接）。
 3. v2 主壳：`scripts/shell/cq_shell_root.gd` + `WorldReelPlane`。
 
+## AI 会话规则
+
+| 角色 | 文档（文末有开场白） | Cursor 启用 |
+|------|----------------------|-------------|
+| **AI CTO** | [docs/session_rules/PM_RULES.md](docs/session_rules/PM_RULES.md) | `@cto-pm` 或 Rules 里选 `cto-pm` |
+| **AI 开发** | [docs/session_rules/FEATURE_DEV_RULES.md](docs/session_rules/FEATURE_DEV_RULES.md) | `@feature-dev` |
+| 全员基线 | — | `project-baseline`（默认 alwaysApply） |
+
+索引：[docs/session_rules/README.md](docs/session_rules/README.md)
+
 ## 当前指针
 
 见 [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md) — **T-UI-REEL-1**。

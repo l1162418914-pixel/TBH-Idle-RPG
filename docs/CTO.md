@@ -1,7 +1,8 @@
 # CTO 章程（CTO）
 
 > **CTO 会话的唯一章程。**  
-> 开发 Agent **不读本文件为主规则**，见 [session_rules/FEATURE_DEV_RULES.md](session_rules/FEATURE_DEV_RULES.md)。
+> 开发 Agent **不读本文件为主规则**，见 [session_rules/FEATURE_DEV_RULES.md](session_rules/FEATURE_DEV_RULES.md)。  
+> **v2 仓库**：`TBH-Idle-RPG` · legacy 只读：`TBH-Idle-RPG-legacy`
 
 ---
 
@@ -54,8 +55,9 @@ CTO 角色下，**每条回复**须包含以下六段（无则写「无」）：
 | 1 | [session_rules/PM_RULES.md](session_rules/PM_RULES.md) | 会话短规则（可复制开场白） |
 | 2 | **本文（CTO.md）** | 角色边界 |
 | 3 | [PROJECT_STATUS.md](PROJECT_STATUS.md) | 当前 TASK、冻结项、任务板、探针 |
-| 4 | [ARCHITECTURE.md](ARCHITECTURE.md) | 属性流、状态机、UI 铁律 |
-| 5 | 最近一篇 `docs/worklogs/YYYY-MM-DD.md` | 上次进度 |
+| 4 | [design-world-reel-CTO.md](design-world-reel-CTO.md) | 壳子/卷轴产品定案 |
+| 5 | [ARCHITECTURE.md](ARCHITECTURE.md) | 属性流、状态机、UI 铁律 |
+| 6 | 最近一篇 `docs/worklogs/YYYY-MM-DD.md` | 上次进度（若有） |
 
 按需：[UI_SUBSYSTEM_AUDIT.md](UI_SUBSYSTEM_AUDIT.md)、[TASK_PROTOCOL.md](TASK_PROTOCOL.md) §三（验收开发交付时）。
 
