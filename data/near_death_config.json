@@ -1,0 +1,94 @@
+{
+  "downed_shield": {
+    "enabled": true,
+    "base_amount": 80,
+    "pressure_lock": 1
+  },
+  "player_forced_return": {
+    "animation_sec": 2.2,
+    "fall_hp_ratio": 0.05
+  },
+  "pressure_outcome": {
+    "intact_ratio_threshold": 0.34,
+    "mia_quota_min": 1,
+    "team_break_personal_snap": 8,
+    "loot_loss_chance": 0.12,
+    "substitute_recovery_stability": 20,
+    "substitute_swap_sec": 1.4,
+    "stage2_base_chance": 0.52,
+    "stage2_distressed_bonus": 0.28,
+    "stage2_miss_near_death_ratio": 0.1
+  },
+  "mutual_recovery": {
+    "auto_enabled_default": true
+  },
+  "return_scroll": {
+    "discount": 0.55
+  },
+  "instant_recovery": {
+    "readbar_sec": 2.0,
+    "hv_cost_ratio": 0.42
+  },
+  "rescue": {
+    "distance": 96,
+    "max_active": 3,
+    "min_active": 1,
+    "injury_cd_sec": 180,
+    "reputation_per_success": 12,
+    "rank_rep_step": 50,
+    "bonus_exp_per_member": 40,
+    "medical_revive_base_gold": 120,
+    "medical_revive_per_level": 8
+  },
+  "mia_deterioration": {
+    "max_skipped_runs": 2,
+    "tier1_ratio_min": 0.5,
+    "tier1_ratio_max": 0.7,
+    "tier2_ratio_min": 0.2,
+    "tier2_ratio_max": 0.3
+  },
+  "awakening": {
+    "base_chance": 0.04,
+    "duration_sec": 5.0,
+    "damage_mult": 1.75,
+    "attack_speed_mult": 1.25,
+    "variants": [
+      {
+        "id": "damage_burst",
+        "weight": 50,
+        "damage_mult": 1.75,
+        "attack_speed_mult": 1.25
+      },
+      {
+        "id": "team_shield",
+        "weight": 20,
+        "duration_sec": 4.0,
+        "material_shield_ratio": 0.18
+      },
+      {
+        "id": "taunt",
+        "weight": 15,
+        "duration_sec": 5.0,
+        "damage_mult": 1.15,
+        "defense_mult": 1.6
+      },
+      {
+        "id": "heal_snap",
+        "weight": 15,
+        "duration_sec": 3.5,
+        "heal_hp_ratio": 0.38
+      }
+    ]
+  },
+  "scars": {
+    "max_stacks": 8,
+    "hp_penalty_per_stack": 0.03,
+    "atk_penalty_per_stack": 0.02,
+    "stability_loss_per_stack": 0.04,
+    "min_mult": 0.7
+  },
+  "scar_treatment": {
+    "base_gold_per_stack": 18,
+    "base_gold_flat": 25
+  }
+}
