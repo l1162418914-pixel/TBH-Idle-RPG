@@ -1,0 +1,15 @@
+# Godot
+.godot/
+*.translation
+export.cfg
+export_presets.cfg
+
+# Import cache
+.import/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Local probe logs
+tools/*_out.txt

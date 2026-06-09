@@ -1,0 +1,161 @@
+[gd_scene load_steps=2 format=3 uid="uid://cq_shell_v1"]
+
+[ext_resource type="Script" path="res://scripts/ui/cq_shell.gd" id="1"]
+
+[node name="CqShell" type="Control"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1")
+
+[node name="TopRow" type="Control" parent="."]
+layout_mode = 1
+anchors_preset = -1
+anchor_right = 1.0
+anchor_bottom = 0.05
+
+[node name="Bar" type="ColorRect" parent="TopRow"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+color = Color(0.2, 0.16, 0.12, 0.9)
+
+[node name="MiddleZone" type="Control" parent="."]
+layout_mode = 1
+anchors_preset = -1
+anchor_top = 0.05
+anchor_right = 1.0
+anchor_bottom = 0.58
+
+[node name="Sky" type="ColorRect" parent="MiddleZone"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+color = Color(0.55, 0.78, 0.95, 1)
+
+[node name="StageBand" type="Control" parent="."]
+layout_mode = 1
+anchors_preset = -1
+anchor_top = 0.58
+anchor_right = 1.0
+anchor_bottom = 1.0
+clip_contents = true
+
+[node name="Ground" type="ColorRect" parent="StageBand"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+color = Color(0.42, 0.34, 0.26, 1)
+
+[node name="Reel" type="HBoxContainer" parent="StageBand"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+theme_override_constants/separation = 0
+
+[node name="Camp" type="ColorRect" parent="StageBand/Reel"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_stretch_ratio = 1.2
+color = Color(0.48, 0.38, 0.28, 1)
+
+[node name="Hero" type="ColorRect" parent="StageBand/Reel/Camp"]
+layout_mode = 1
+anchors_preset = -1
+anchor_top = 0.2
+anchor_bottom = 0.85
+offset_left = 64.0
+offset_right = 96.0
+color = Color(0.95, 0.55, 0.2, 1)
+
+[node name="Map" type="ColorRect" parent="StageBand/Reel"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_stretch_ratio = 1.0
+color = Color(0.32, 0.48, 0.34, 1)
+
+[node name="MapLabel" type="Label" parent="StageBand/Reel/Map"]
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -200.0
+offset_top = 16.0
+offset_right = -16.0
+offset_bottom = 40.0
+theme_override_colors/font_color = Color(1, 1, 1, 0.9)
+theme_override_font_sizes/font_size = 13
+text = "World Map"
+horizontal_alignment = 2
+
+[node name="HudDock" type="Control" parent="."]
+layout_mode = 1
+anchors_preset = -1
+anchor_left = 1.0
+anchor_top = 0.42
+anchor_right = 1.0
+anchor_bottom = 0.58
+offset_left = -200.0
+offset_right = -10.0
+
+[node name="Panel" type="PanelContainer" parent="HudDock"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+
+[node name="VBox" type="VBoxContainer" parent="HudDock/Panel"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="Res" type="HBoxContainer" parent="HudDock/Panel/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="Gold" type="Label" parent="HudDock/Panel/VBox/Res"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "1000"
+
+[node name="Gem" type="Label" parent="HudDock/Panel/VBox/Res"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "0"
+
+[node name="Buttons" type="GridContainer" parent="HudDock/Panel/VBox"]
+layout_mode = 2
+theme_override_constants/h_separation = 3
+theme_override_constants/v_separation = 3
+columns = 3
+
+[node name="B1" type="Button" parent="HudDock/Panel/VBox/Buttons"]
+custom_minimum_size = Vector2(40, 40)
+layout_mode = 2
+text = "⚔"
+
+[node name="B2" type="Button" parent="HudDock/Panel/VBox/Buttons"]
+custom_minimum_size = Vector2(40, 40)
+layout_mode = 2
+text = "👤"
+
+[node name="B3" type="Button" parent="HudDock/Panel/VBox/Buttons"]
+custom_minimum_size = Vector2(40, 40)
+layout_mode = 2
+text = "🎒"
+
+[node name="B4" type="Button" parent="HudDock/Panel/VBox/Buttons"]
+custom_minimum_size = Vector2(40, 40)
+layout_mode = 2
+text = "📖"
+
+[node name="B5" type="Button" parent="HudDock/Panel/VBox/Buttons"]
+custom_minimum_size = Vector2(40, 40)
+layout_mode = 2
+text = "⚙"
