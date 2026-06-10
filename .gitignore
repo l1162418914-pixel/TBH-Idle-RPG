@@ -1,15 +1,42 @@
-# Godot
-.godot/
-*.translation
-export.cfg
-export_presets.cfg
+# Unity
+[Ll]ibrary/
+[Tt]emp/
+[Oo]bj/
+[Bb]uild/
+[Bb]uilds/
+[Ll]ogs/
+[Uu]ser[Ss]ettings/
+*.csproj
+*.unityproj
+*.sln
+*.suo
+*.user
+*.pidb
+*.booproj
+*.svd
+*.pdb
+*.mdb
+*.opendb
+*.VC.db
+sysinfo.txt
+*.apk
+*.aab
+*.unitypackage
+~$*
 
-# Import cache
-.import/
+# Godot（legacy 内若本地打开）
+legacy/**/.godot/
+legacy/**/.import/
+legacy/**/*.translation
+legacy/**/export.cfg
+legacy/**/export_presets.cfg
+legacy/**/addons/win_hit_test/build/
+legacy/**/addons/win_hit_test/src/*.obj
+legacy/**/addons/win_hit_test/bin/*.lib
+legacy/**/addons/win_hit_test/bin/*.exp
+legacy/**/addons/win_hit_test/bin/~*
+legacy/**/tools/*_out.txt
 
 # OS
 .DS_Store
 Thumbs.db
-
-# Local probe logs
-tools/*_out.txt

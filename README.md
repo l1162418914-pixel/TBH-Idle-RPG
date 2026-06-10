@@ -1,24 +1,56 @@
-# TBH CQ Shell Preview
+# TBH CQ — Unity 工作流
 
-Godot **4.2+** · CQ 式底条 UI 空壳模板（透明叠层窗）。
+**路径：** `C:\Users\19173\Desktop\TBH_CQ` · Unity **2022.3.30f1**
 
-## 运行
+## 日常（3 步）
 
-1. 用 Godot 打开 `project.godot`
-2. F5 运行 `scenes/main.tscn`
+1. **Cursor 改代码**
+2. **关 Unity** → 双击 **`BUILD.cmd`**
+3. **`PLAY_DESKTOP.cmd`**（穿透）或 **`PLAY.cmd`**（窗口）
 
-## 行为
+日志：`Build/TBH_CQ_last_run.txt`  
+联测清单：[`docs/TEST_CHECKLIST.md`](docs/TEST_CHECKLIST.md)  
+扩展指南：[`docs/CQ_EXTENSION.md`](docs/CQ_EXTENSION.md)
 
-- 窗口恒为屏高 **40%**，贴底；城镇条占底部 **16%**
-- 上方透明区平时鼠标穿透桌面
-- 点建筑 / 人物 / 右侧菜单 → 弹窗；再点同一元素或 ✕ 关闭
-- 地图可左键拖动、滚轮横向滚动
+---
 
-## 入口文件
+## 脚本速查
 
-| 路径 | 说明 |
+| 脚本 | 用途 |
 |------|------|
-| `scripts/main.gd` | 窗口、布局、弹窗开关 |
-| `scenes/main.tscn` | 城镇条 + HUD 场景 |
-| `scripts/ui/cq_popup.gd` | 弹窗壳 |
-| `scripts/ui/cq_map_layer.gd` | 地图拖动/滚轮 |
+| `BUILD.cmd` | 打包（需先关 Unity） |
+| `PLAY_DESKTOP.cmd` | 全屏透明 + 穿透 |
+| `PLAY.cmd` | 1280×720 普通窗口 |
+| `OPEN_UNITY.cmd` | 打开 Editor |
+
+---
+
+## 基础版功能（Shell + 交互骨架）
+
+- 桌面穿透 + 底栏 UI
+- 地图横拖 / 滚轮 / 方向键
+- 建筑大弹窗（2×2 槽位占位）
+- 英雄小弹窗（底部按钮占位）
+- 单位弹射拖拽 + 悬停描边
+- 任务条 → 占位任务面板
+- 右下角 HUD 金币占位
+- 玩法 Service 空壳（`Assets/Scripts/Gameplay/`）
+
+**玩法（Phase 1 已启用）：** 金币 + 建筑升级扣费 + PlayerPrefs 存档  
+**仍占位：** 英雄战斗、任务领奖、成就
+
+**玩法逻辑开关：** `Assets/Scripts/Gameplay/CqModules.cs`
+
+---
+
+## 架构
+
+```
+CqBootstrap (场景入口)
+    └── CqRuntimeSetup → CqUiBuilder → CQ_Canvas
+            ShellBootstrap + WinPassthrough
+            MapPanController + CqPopupService
+CqGameplayBootstrap → GameState / Building / Hero / Quest Service
+```
+
+不用在 Hierarchy 手摆 UI。

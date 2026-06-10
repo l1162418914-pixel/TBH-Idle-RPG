@@ -1,0 +1,20 @@
+TBH CQ — 基础版快速开始
+
+  1. 关掉 Unity 编辑器
+  2. 双击 BUILD.cmd  →  等到 [3/3] OK!
+  3. 双击 PLAY_DESKTOP.cmd  →  桌面穿透联测
+
+联测清单：docs/TEST_CHECKLIST.md
+
+BUILD 成功标志：
+  - Build\TBH_CQ.exe 日期是今天
+  - 无 "Scripts have compiler errors"
+
+PLAY_DESKTOP 成功标志：
+  - 上方见桌面壁纸，可点穿
+  - 下方绿条 + 建筑/单位
+  - 日志 Build\TBH_CQ_last_run.txt
+
+Esc 优先级：关弹窗 → 关任务面板 → 退出（仅桌面模式）
+
+普通窗口预览：PLAY.cmd（1280x720，无穿透）
