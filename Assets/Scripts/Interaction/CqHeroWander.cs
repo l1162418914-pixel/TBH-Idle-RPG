@@ -1,6 +1,5 @@
 using TBH.CQ.Gameplay;
 using TBH.CQ.Shell;
-using TBH.CQ.UI;
 using UnityEngine;
 
 namespace TBH.CQ.Interaction
@@ -78,6 +77,8 @@ namespace TBH.CQ.Interaction
 
         public void CaptureHome() => _home = _rt.anchoredPosition;
 
+        public Vector2 HomeAnchoredPosition => _home;
+
         bool CanWander()
         {
             if (!CqModules.HeroWander || _pickable == null || !_pickable.UseSlingshot)
@@ -87,11 +88,6 @@ namespace TBH.CQ.Interaction
                 if (!cp.IsOnCampMap() || cp.IsOnRoof())
                     return false;
             }
-            if (CqOverlayPassthrough.AnyOverlayOpen)
-                return false;
-            if (MapPanController.Instance != null && MapPanController.Instance.IsMapPanActive)
-                return false;
-
             var shell = CqShellController.Instance;
             if (shell != null && shell.IsSessionFor(_pickable))
                 return false;

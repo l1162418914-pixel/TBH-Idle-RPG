@@ -74,14 +74,24 @@ namespace TBH.CQ.Camp
 
         public void OpenPanel()
         {
+            OpenPanelAtClientRect(default);
+        }
+
+        public void OpenPanelAtClientRect(RectInt anchorClientRect)
+        {
             if (!CqModules.BuildingPlacement)
                 return;
             CqPopupService.Instance?.Close();
+            CqSettingsPanel.Instance?.Close();
             CqHudPanelStub.Instance?.Close();
             _phase = CqBuildPhase.PanelOpen;
             CancelPlacingInternal(keepPanel: true);
-            CqBuildPanel.EnsureInstance().Open();
+            if (anchorClientRect.width > 0 && anchorClientRect.height > 0)
+                CqBuildPanel.EnsureInstance().OpenAtClientRect(anchorClientRect);
+            else
+                CqBuildPanel.EnsureInstance().Open();
             CqOverlayPassthrough.Refresh();
+            CqStandaloneDiag.Write("[Build] panel open");
         }
 
         public void CloseAll()
@@ -90,6 +100,8 @@ namespace TBH.CQ.Camp
             _phase = CqBuildPhase.Idle;
             CqBuildPanel.EnsureInstance().Close();
             CqOverlayPassthrough.Refresh();
+            CampHudMenuDispatch.ClearActiveMenu();
+            CqStandaloneDiag.Write("[Build] closed");
         }
 
         public void SelectBuilding(string defId)
@@ -102,6 +114,7 @@ namespace TBH.CQ.Camp
             EnsureGhost(def);
             RefreshPreview(WinMouseInput.ClientPosition);
             CqOverlayPassthrough.Refresh();
+            CqStandaloneDiag.Write($"[Build] select {def.Id} cost={def.PlaceCost} grid={def.GridWidth}");
         }
 
         public void CancelPlacing()
@@ -241,7 +254,9 @@ namespace TBH.CQ.Camp
             CqCampBuilding.Spawn(_mapContent, _def, _gridLeft);
             CampPlacementService.Instance?.SyncSaveFromRegistry();
             CqOverlayPassthrough.Refresh();
+            CqBuildPanel.EnsureInstance().RefreshAffordability();
             RefreshPreview(WinMouseInput.ClientPosition);
+            CqStandaloneDiag.Write($"[Build] placed {_def.Id} @ grid={_gridLeft}");
         }
 
         void EnsureGhost(PlaceableBuildingCatalog.Entry def)
@@ -334,9 +349,18 @@ namespace TBH.CQ.Camp
                 return;
             _registeredContentId = contentId;
 
-            Register(mapContent, "Building_A", "blacksmith", 120f, 80f);
-            Register(mapContent, "Building_B", "training", 920f, 90f);
-            Register(mapContent, "Building_C", "warehouse", 1680f, 85f);
+            if (CqModules.Reel1a)
+            {
+                Register(mapContent, "Building_A", "blacksmith", 120f, 80f);
+                Register(mapContent, "Building_B", "training", 480f, 90f);
+                Register(mapContent, "Building_C", "warehouse", 840f, 85f);
+            }
+            else
+            {
+                Register(mapContent, "Building_A", "blacksmith", 120f, 80f);
+                Register(mapContent, "Building_B", "training", 920f, 90f);
+                Register(mapContent, "Building_C", "warehouse", 1680f, 85f);
+            }
         }
 
         static void Register(RectTransform mapContent, string name, string defId, float centerX, float visualW)

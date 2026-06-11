@@ -1,3 +1,4 @@
+using System.Collections;
 using System.Collections.Generic;
 using TBH.CQ.Interaction;
 using TBH.CQ.Platform;
@@ -16,6 +17,9 @@ namespace TBH.CQ.Shell
         [SerializeField] Canvas overlayCanvas;
 
         readonly CqSlingshotBand _band = new();
+        readonly Dictionary<CqPickable, Coroutine> _dismissRoutines = new();
+
+        const float DismissReturnSeconds = 0.28f;
 
         ShellMetrics _metrics;
         ICqPickable _owner;
@@ -191,12 +195,81 @@ namespace TBH.CQ.Shell
 
         void AttachOwnerToOverlay(RectTransform rt)
         {
-            var worldFeet = ShellUiUtil.GetFeetWorldPosition(rt);
+            var feetScreen = ShellUiUtil.GetFeetUnityScreen(rt);
+            var overlayFeet = ShellUiUtil.UnityScreenToOverlayFeet(feetScreen);
+            var size = rt.rect.size;
             rt.SetParent(overlayRoot, false);
             rt.anchorMin = new Vector2(0f, 1f);
             rt.anchorMax = new Vector2(0f, 1f);
             rt.pivot = new Vector2(0.5f, 0f);
-            rt.position = worldFeet;
+            rt.localScale = Vector3.one;
+            rt.sizeDelta = size;
+            rt.anchoredPosition = overlayFeet;
+        }
+
+        /// <summary>兼容旧 parked 状态：点单位外收回营地。</summary>
+        public void TryDismissParkedUnits(Vector2 clientPos)
+        {
+            foreach (var pick in PickableRegistry.All)
+            {
+                if (pick == null || !pick.IsParkedOnDesktop)
+                    continue;
+
+                var rect = pick.GetHitRectScreen();
+                if (clientPos.x >= rect.x && clientPos.x < rect.xMax &&
+                    clientPos.y >= rect.y && clientPos.y < rect.yMax)
+                    continue;
+
+                DismissParkedUnit(pick);
+            }
+        }
+
+        void DismissParkedUnit(CqPickable pick)
+        {
+            if (pick == null || !pick.IsParkedOnDesktop)
+                return;
+            if (_dismissRoutines.ContainsKey(pick))
+                return;
+
+            var mapParent = pick.GetCampMapParent();
+            if (mapParent == null)
+            {
+                CqStandaloneDiag.Write($"[CqShell] dismiss parked failed — no map parent {pick.ContentId}");
+                return;
+            }
+
+            _dismissRoutines[pick] = StartCoroutine(DismissParkedRoutine(pick, mapParent));
+        }
+
+        IEnumerator DismissParkedRoutine(CqPickable pick, RectTransform mapParent)
+        {
+            var rt = pick.RectTransform;
+            var startFeet = rt.anchoredPosition;
+
+            var wander = pick.GetComponent<CqHeroWander>();
+            var targetMap = wander != null
+                ? wander.HomeAnchoredPosition
+                : new Vector2(rt.anchoredPosition.x, pick.GetGroundAnchoredY());
+
+            var targetScreen = CqStandResolver.MapLocalToScreen(targetMap, mapParent);
+            var targetFeet = ShellUiUtil.UnityScreenToOverlayFeet(targetScreen);
+
+            var elapsed = 0f;
+            while (elapsed < DismissReturnSeconds)
+            {
+                elapsed += Time.unscaledDeltaTime;
+                var t = Mathf.SmoothStep(0f, 1f, elapsed / DismissReturnSeconds);
+                rt.anchoredPosition = Vector2.Lerp(startFeet, targetFeet, t);
+                yield return null;
+            }
+
+            targetMap = pick.ClampReposition(targetMap);
+            rt.SetParent(mapParent, false);
+            pick.ApplyCampMapLayout(targetMap);
+            pick.OnGlobalRepositionEnded();
+            wander?.CaptureHome();
+            _dismissRoutines.Remove(pick);
+            CqStandaloneDiag.Write($"[CqShell] dismissed parked {pick.ContentId} → camp");
         }
 
         void BeginSlingshotDrag()
@@ -313,9 +386,12 @@ namespace TBH.CQ.Shell
 
         Vector2 ClampPullOut(Vector2 overlayFeet)
         {
+            WinClientArea.RefreshIfNeeded();
+            var clientW = WinClientArea.Width;
+            var clientH = WinClientArea.Height;
             var halfW = _bodySize.x * 0.5f;
-            var x = Mathf.Clamp(overlayFeet.x, halfW, Screen.width - halfW);
-            var minY = -Screen.height + _bodySize.y;
+            var x = Mathf.Clamp(overlayFeet.x, halfW, clientW - halfW);
+            var minY = -clientH + _bodySize.y;
             var maxY = 0f;
             var y = Mathf.Clamp(overlayFeet.y, minY, maxY);
             return new Vector2(x, y);
@@ -340,7 +416,8 @@ namespace TBH.CQ.Shell
         {
             if (_metrics.WindowHeight > 16f)
                 return _metrics.StripTopY;
-            return Screen.height * (1f - ShellLayout.StripRatio);
+            WinClientArea.RefreshIfNeeded();
+            return WinClientArea.Height * (1f - ShellLayout.StripRatio);
         }
 
         bool IsOverlayAboveStrip(Vector2 overlayFeet) =>
@@ -356,6 +433,7 @@ namespace TBH.CQ.Shell
 
             if (_dragMode == PickDragMode.GroundSlide)
             {
+                SnapOwnerToCampStand(_owner.RectTransform.anchoredPosition, fromOverlay: false);
                 _owner?.OnGlobalRepositionEnded();
                 FinishSession();
                 return;
@@ -364,13 +442,9 @@ namespace TBH.CQ.Shell
             if (_dragMode == PickDragMode.PullOut)
             {
                 var overlayFeet = _owner.RectTransform.anchoredPosition;
-                if (IsOverlayAboveStrip(overlayFeet))
-                {
-                    _owner?.OnGlobalPullOutParked();
-                    FinishSession();
-                    return;
-                }
-                ReturnPullOutToCamp(overlayFeet);
+                ReturnOverlayOwnerToCamp(overlayFeet);
+                _owner?.OnGlobalRepositionEnded();
+                FinishSession();
                 return;
             }
 
@@ -384,26 +458,41 @@ namespace TBH.CQ.Shell
                     LaunchSlingshot();
                     return;
                 }
+
+                ReturnOverlayOwnerToCamp(feetPos);
+                _owner.OnGlobalRepositionEnded();
+                FinishSession();
+                return;
             }
 
             EndSession(wasClick: false);
         }
 
-        void ReturnPullOutToCamp(Vector2 overlayFeet)
+        void ReturnOverlayOwnerToCamp(Vector2 overlayFeet) =>
+            SnapOwnerToCampStand(overlayFeet, fromOverlay: true);
+
+        /// <summary>松手 / 取消时把单位落回地面或屋顶平台，避免悬空或沉入地下。</summary>
+        bool SnapOwnerToCampStand(Vector2 pos, bool fromOverlay)
         {
             var owner = _owner;
             if (owner == null || _campMapParent == null)
-            {
-                FinishSession();
-                return;
-            }
+                return false;
 
-            owner.RectTransform.anchoredPosition = overlayFeet;
-            var mapPos = owner.MapPositionFromOverlayFeet(overlayFeet, _campMapParent);
+            Vector2 mapPos;
+            if (fromOverlay)
+            {
+                owner.RectTransform.anchoredPosition = pos;
+                mapPos = owner.MapPositionFromOverlayFeet(pos, _campMapParent);
+            }
+            else
+                mapPos = pos;
+
+            if (owner is CqPickable pickable)
+                mapPos = pickable.ClampReposition(mapPos);
+
             owner.RectTransform.SetParent(_campMapParent, false);
             owner.ApplyCampMapLayout(mapPos);
-            owner.OnGlobalRepositionEnded();
-            FinishSession();
+            return true;
         }
 
         void FinishSession()
@@ -436,14 +525,6 @@ namespace TBH.CQ.Shell
             _campMapParent = null;
             _band.Hide();
             RefreshCapture();
-        }
-
-        void RestoreOwnerToSessionMap()
-        {
-            if (_owner == null || _campMapParent == null)
-                return;
-            _owner.RectTransform.SetParent(_campMapParent, false);
-            _owner.ApplyCampMapLayout(_sessionStartMapPos);
         }
 
         void FixedUpdate()
@@ -487,7 +568,8 @@ namespace TBH.CQ.Shell
 
         Vector2 BounceFlightX(Vector2 pos, float bounce)
         {
-            var w = Screen.width;
+            WinClientArea.RefreshIfNeeded();
+            var w = WinClientArea.Width;
             var half = _bodySize.x * 0.5f;
             if (pos.x < half)
             {
@@ -575,11 +657,7 @@ namespace TBH.CQ.Shell
             if (owner == null || _campMapParent == null)
                 return;
 
-            var overlayFeet = owner.RectTransform.anchoredPosition;
-            var mapPos = owner.MapPositionFromOverlayFeet(overlayFeet, _campMapParent);
-
-            owner.RectTransform.SetParent(_campMapParent, false);
-            owner.ApplyCampMapLayout(mapPos);
+            SnapOwnerToCampStand(owner.RectTransform.anchoredPosition, fromOverlay: true);
         }
 
         void CancelSession()
@@ -587,12 +665,19 @@ namespace TBH.CQ.Shell
             if (_dragging && _dragMode == PickDragMode.PullOut && _owner != null && _campMapParent != null &&
                 _owner.RectTransform.parent == overlayRoot && !IsOverlayAboveStrip(_owner.RectTransform.anchoredPosition))
             {
-                ReturnPullOutToCamp(_owner.RectTransform.anchoredPosition);
+                ReturnOverlayOwnerToCamp(_owner.RectTransform.anchoredPosition);
+                _owner?.OnGlobalRepositionEnded();
+                DisarmSession();
                 return;
             }
 
             if (_ownerOnOverlay && _owner != null && _campMapParent != null && !_flying)
-                RestoreOwnerToSessionMap();
+            {
+                ReturnOverlayOwnerToCamp(_owner.RectTransform.anchoredPosition);
+                _owner?.OnGlobalRepositionEnded();
+                DisarmSession();
+                return;
+            }
 
             if (_dragging || _ownerOnOverlay || _flying)
                 _owner?.OnGlobalDragCancelled();

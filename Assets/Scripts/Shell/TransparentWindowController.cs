@@ -50,7 +50,8 @@ namespace TBH.CQ.Shell
         [SerializeField] bool alwaysOnTop = true;
         [SerializeField] bool hideUntilReady = false;
 
-        bool _applied;
+        bool _chromeApplied;
+        int _fitUntilFrame;
 
         void Start()
         {
@@ -91,8 +92,18 @@ namespace TBH.CQ.Shell
             }
 
             TryShowWindow();
-            if (!_applied)
+            if (!_chromeApplied)
                 Debug.LogWarning("[TransparentWindow] hwnd not ready — 若全黑请用 ①运行游戏(安全模式).cmd");
+        }
+
+        void LateUpdate()
+        {
+            if (!ShellPlatform.UseNativeDesktopShell || !_chromeApplied)
+                return;
+
+            // 启动前几秒 Unity 可能把窗口拉回整屏，持续贴工作区（对标 Godot size_changed → _layout_shell）
+            if (Time.frameCount <= _fitUntilFrame || Time.frameCount % 30 == 0)
+                WinWorkArea.TryFitGameWindow(alwaysOnTop);
         }
 
         bool TryApplyWindowChrome()
@@ -100,7 +111,7 @@ namespace TBH.CQ.Shell
 #if !UNITY_STANDALONE_WIN && !UNITY_EDITOR_WIN
             return true;
 #else
-            if (_applied)
+            if (_chromeApplied)
                 return true;
 
             var hwnd = WinNativeWindow.ResolveGameHwnd();
@@ -118,20 +129,20 @@ namespace TBH.CQ.Shell
             SetWindowLong(hwnd, GwlExStyle, ex);
 
             var dwmOk = WinDwm.TryExtendFrameIntoClientArea(hwnd);
-            // DWM 成功时用 per-pixel alpha；否则用纯黑 color-key 让上方未绘制区域透明
+            // DWM：per-pixel alpha；失败时用色键绿（与历史 DebugStrip 一致）兜底抠图
             if (dwmOk)
                 SetLayeredWindowAttributes(hwnd, 0, 255, LwaAlpha);
             else
-                SetLayeredWindowAttributes(hwnd, 0x00000000, 0, LwaColorKey);
+                SetLayeredWindowAttributes(hwnd, 0x0000FF00, 0, LwaColorKey);
 
+            WinWorkArea.TryFitGameWindow(alwaysOnTop);
+
+            _chromeApplied = true;
+            _fitUntilFrame = Time.frameCount + 300;
             var rect = ShellUiUtil.UsableScreenRect();
-            SetWindowPos(hwnd, alwaysOnTop ? HwndTopmost : IntPtr.Zero,
-                rect.x, rect.y, rect.width, rect.height,
-                SwpFramechanged);
-
-            _applied = true;
             CqStandaloneDiag.Write(
-                $"[TransparentWindow] {rect.width}x{rect.height} @ ({rect.x},{rect.y}) dwm={dwmOk}");
+                $"[TransparentWindow] usable={rect.width}x{rect.height} @ ({rect.x},{rect.y}) " +
+                $"screen={Screen.width}x{Screen.height} dwm={dwmOk}");
             return true;
 #endif
         }

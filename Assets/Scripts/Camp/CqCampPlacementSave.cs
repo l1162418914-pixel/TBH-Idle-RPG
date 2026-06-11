@@ -4,8 +4,8 @@ using UnityEngine;
 namespace TBH.CQ.Camp
 {
     /// <summary>
-    /// 营地布局独立存档（PlayerPrefs JSON）。
-    /// 与 <see cref="Gameplay.CqSaveStore"/> 的金币 / 建筑等级（cq_gold、cq_bld_*）分离，对标 CQ 营地摆放档。
+    /// 营地布局旧档（cq_camp_layout_v1）；新档见 <see cref="Gameplay.Save.GameSaveService"/>。
+    /// 仍用于迁移读取。
     /// </summary>
     public static class CqCampPlacementSave
     {

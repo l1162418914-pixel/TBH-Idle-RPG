@@ -17,7 +17,7 @@ timeout /t 1 /nobreak >nul
 echo.
 echo === Desktop passthrough mode ===
 echo   Top area: see desktop, clicks pass through
-echo   Bottom green strip: game UI, clicks captured
+echo   Bottom strip: transparent gaps + buildings/UI, clicks on blocks only
 echo   Esc or Alt+F4 to quit
 echo   Log: %LOG%
 echo.

@@ -2,7 +2,8 @@
 
 本目录已从完整 Godot 工程**精简**，仅保留与 Unity 壳层对照用的脚本与场景。
 
-**不再维护。** Unity 实现在 `Assets/Scripts/`。
+**本目录为历史快照。** 活跃 Godot 原型在工程根目录 `scripts/`、`scenes/`、`addons/win_hit_test/`。  
+进度见 [`docs/PROJECT_STATUS_CQ.md`](../docs/PROJECT_STATUS_CQ.md)。Unity 主交付在 `Assets/Scripts/`。
 
 ## 保留内容
 

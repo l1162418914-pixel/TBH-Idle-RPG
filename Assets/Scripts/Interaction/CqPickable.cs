@@ -180,7 +180,10 @@ namespace TBH.CQ.Interaction
         public bool IsOnCampMap()
         {
             var p = _rt.parent;
-            return p != null && p.name == "Content";
+            if (p == null)
+                return false;
+            var n = p.name;
+            return n == "Content" || n == "CampContent";
         }
 
         public RectTransform GetCampMapParent()
@@ -341,6 +344,7 @@ namespace TBH.CQ.Interaction
 
         public void OnGlobalDragStarted(bool slingshotMode)
         {
+            _parkedOnDesktop = false;
             GetComponent<CqHeroWander>()?.CaptureHome();
             PresentDrag(CqPickableDragPhase.Started, slingshotMode, _rt.anchoredPosition, Vector2.zero, Vector2.zero, 0f);
         }

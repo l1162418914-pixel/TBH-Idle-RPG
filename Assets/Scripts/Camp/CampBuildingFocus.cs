@@ -1,6 +1,7 @@
 using TBH.CQ.Interaction;
 using TBH.CQ.Shell;
 using TBH.CQ.UI;
+using UnityEngine;
 
 namespace TBH.CQ.Camp
 {
@@ -11,10 +12,20 @@ namespace TBH.CQ.Camp
         {
             if (!CampHudBuildingLinks.TryGetBuildingId(menu, out var buildingId))
                 return false;
-            return TryFocusBuilding(buildingId);
+
+            RectInt anchorRect = default;
+            if (CqHudDockMenu.Instance != null)
+                CqHudDockMenu.Instance.TryGetMenuButtonClientRect(menu, out anchorRect);
+
+            return TryFocusBuilding(buildingId, anchorRect);
         }
 
         public static bool TryFocusBuilding(string buildingId)
+        {
+            return TryFocusBuilding(buildingId, default);
+        }
+
+        public static bool TryFocusBuilding(string buildingId, RectInt anchorClientRect)
         {
             if (string.IsNullOrEmpty(buildingId))
                 return false;
@@ -34,13 +45,14 @@ namespace TBH.CQ.Camp
                 return false;
 
             CqBuildSession.Instance?.CloseAll();
+            CqSettingsPanel.Instance?.Close();
             CqHudPanelStub.Instance?.Close();
             CqPopupService.Instance?.Close();
 
             var mapX = pick.RectTransform.anchoredPosition.x;
             MapPanController.Instance?.ScrollToMapCenterX(mapX);
 
-            CqPopupService.Instance?.OpenFrom(pick);
+            CqPopupService.Instance?.OpenFrom(pick, anchorClientRect);
 
             CqStandaloneDiag.Write($"[CampFocus] {buildingId} @ mapX={mapX:F0}");
             return true;

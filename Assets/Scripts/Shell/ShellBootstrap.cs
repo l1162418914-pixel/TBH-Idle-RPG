@@ -1,8 +1,10 @@
 using System.Collections;
 using System.Collections.Generic;
 using TBH.CQ.Camp;
+using TBH.CQ.Gameplay;
 using TBH.CQ.Interaction;
 using TBH.CQ.Platform;
+using TBH.CQ.Presentation;
 using TBH.CQ.UI;
 using UnityEngine;
 using UnityEngine.UI;
@@ -18,10 +20,18 @@ namespace TBH.CQ.Shell
         [SerializeField] RectTransform passZone;
         [SerializeField] RectTransform skyBand;
         [SerializeField] RectTransform stageBand;
+        [SerializeField] RectTransform campSegment;
+        [SerializeField] RectTransform mapSegment;
         [SerializeField] RectTransform mapLayer;
         [SerializeField] RectTransform mapContent;
+        [SerializeField] RectTransform mapSegmentContent;
         [SerializeField] RectTransform hudDock;
         [SerializeField] RectTransform questHud;
+
+        public RectTransform CampSegment => campSegment;
+        public RectTransform MapSegment => mapSegment;
+        public RectTransform MapSegmentContent => mapSegmentContent;
+        public RectTransform CampMapContent => mapContent;
 
         ShellMetrics _metrics;
         int _layoutFrame = -1;
@@ -52,17 +62,23 @@ namespace TBH.CQ.Shell
             RectTransform pass,
             RectTransform sky,
             RectTransform stage,
+            RectTransform camp,
+            RectTransform mapSeg,
             RectTransform mapLayerRt,
             RectTransform content,
             RectTransform hud,
-            RectTransform quest)
+            RectTransform quest,
+            RectTransform mapExpeditionContent = null)
         {
             shellRoot = shell;
             passZone = pass;
             skyBand = sky;
             stageBand = stage;
+            campSegment = camp;
+            mapSegment = mapSeg;
             mapLayer = mapLayerRt;
             mapContent = content;
+            mapSegmentContent = mapExpeditionContent;
             hudDock = hud;
             questHud = quest;
         }
@@ -87,6 +103,7 @@ namespace TBH.CQ.Shell
         int _lastLayoutW;
         int _lastLayoutH;
         float _lastLayoutStripTopY = -1f;
+        RectInt _lastWorkArea;
 
         void Update()
         {
@@ -97,10 +114,12 @@ namespace TBH.CQ.Shell
                 return;
             }
 
-            var w = Screen.width;
-            var h = Screen.height;
+            WinClientArea.RefreshIfNeeded();
+            var w = WinClientArea.Width;
+            var h = WinClientArea.Height;
             var stripFrac = ComputeStripFraction(h);
-            if (w != _lastScreenW || h != _lastScreenH ||
+            var workChanged = ShellPlatform.UseNativeDesktopShell && WorkAreaChanged();
+            if (workChanged || w != _lastScreenW || h != _lastScreenH ||
                 Mathf.Abs(stripFrac - _lastStripFrac) > 0.001f)
                 TryLayout(force: true);
             else
@@ -112,21 +131,25 @@ namespace TBH.CQ.Shell
             EnsureCanvasVisible();
             Canvas.ForceUpdateCanvases();
 
-            var h = Screen.height;
+            WinClientArea.RefreshNow();
+            var h = WinClientArea.Height;
             if (h <= 16)
                 return;
 
             ApplyShellWindowSize();
             LayoutShell(force);
             ApplyEditorPreviewTint();
+            ApplyDesktopShellVisuals();
             RefreshPassthrough();
 
             if (_metrics.WindowHeight > 0f)
             {
                 if (!_layoutReady)
                 {
+                    var usable = ShellUiUtil.UsableScreenRect();
                     Debug.Log(
                         $"[ShellBootstrap] ready screen={Screen.width}x{Screen.height} " +
+                        $"usable={usable.width}x{usable.height} " +
                         $"strip={_metrics.StripHeight:F0}px stripFrac={_lastStripFrac:F3}");
                 }
                 _layoutReady = true;
@@ -135,8 +158,30 @@ namespace TBH.CQ.Shell
 
         void ApplyShellWindowSize()
         {
-            // 窗口尺寸由 TransparentWindowController.SetWindowPos 负责；
-            // 每帧 SetResolution 会导致 Win 独立版闪退/黑屏。
+            if (!ShellPlatform.UseNativeDesktopShell)
+                return;
+
+            var area = ShellUiUtil.UsableScreenRect();
+            if (area.width <= 0 || area.height <= 0)
+                return;
+
+            var drift = Mathf.Abs(Screen.width - area.width) > 2 ||
+                        Mathf.Abs(Screen.height - area.height) > 2;
+            var unchanged = area.x == _lastWorkArea.x && area.y == _lastWorkArea.y &&
+                            area.width == _lastWorkArea.width && area.height == _lastWorkArea.height;
+
+            if (!drift && unchanged)
+                return;
+
+            _lastWorkArea = area;
+            WinWorkArea.TryFitGameWindow(alwaysOnTop: true);
+        }
+
+        bool WorkAreaChanged()
+        {
+            var area = ShellUiUtil.UsableScreenRect();
+            return area.x != _lastWorkArea.x || area.y != _lastWorkArea.y ||
+                   area.width != _lastWorkArea.width || area.height != _lastWorkArea.height;
         }
 
         static float ComputeStripFraction(float screenHeight)
@@ -176,26 +221,56 @@ namespace TBH.CQ.Shell
             StretchAnchors(passZone, 0f, strip, 1f, 1f);
             StretchAnchors(stageBand, 0f, 0f, 1f, stage);
             StretchAnchors(skyBand, 0f, stage, 1f, strip);
-            StretchFill(mapLayer);
 
-            PinTopRight(
-                questHud,
-                ShellLayout.QuestHudMargin,
-                ShellLayout.QuestHudMargin,
-                ShellLayout.QuestHudWidth,
-                ShellLayout.QuestHudHeight);
+            if (CqModules.Reel1a && campSegment != null && mapSegment != null)
+            {
+                var share = StageBandPresentationLayout.NeutralCampShare;
+                if (CqModules.StageBandPresentation && StageBandPresentationService.Instance != null)
+                    share = StageBandPresentationService.Instance.CampShare;
+                else if (StageBandLayoutPresenter.Instance != null)
+                    share = StageBandLayoutPresenter.Instance.CampShare;
 
-            PinStripRight(
+                StretchAnchors(campSegment, 0f, 0f, share, 1f);
+                StretchAnchors(mapSegment, share, 0f, 1f, 1f);
+            }
+            else if (mapLayer != null)
+            {
+                StretchFill(mapLayer);
+            }
+
+            if (questHud != null)
+            {
+                PinTopRight(
+                    questHud,
+                    ShellLayout.QuestHudMargin,
+                    ShellLayout.QuestHudMargin,
+                    ShellLayout.QuestHudWidth,
+                    ShellLayout.QuestHudHeight);
+            }
+
+            PinBottomRight(
                 hudDock,
-                strip,
+                ShellLayout.RightHudMargin,
+                _metrics.HudDockBottom,
                 ShellLayout.HudWidth,
-                ShellLayout.HudHeight,
-                marginRight: 8f);
+                ShellLayout.HudHeight);
+
+            CqHudDockMenu.Instance?.ApplyShellLayout(_metrics);
+            CqMusicPlayerDock.Instance?.ApplyShellLayout(_metrics);
+
+            if (CqBuildPanel.Instance != null && CqBuildPanel.Instance.IsOpen)
+                CqBuildPanel.Instance.Relayout();
+
+            if (!_layoutReady)
+                CqStandaloneDiag.Write(
+                    $"[ShellBootstrap] hud dock bottom={_metrics.HudDockBottom:F0}px " +
+                    $"size={ShellLayout.HudWidth}x{ShellLayout.HudHeight} strip={_metrics.StripHeight:F0}");
 
             if (CqShellController.Instance != null)
                 CqShellController.Instance.SetStripLayout(_metrics);
 
             MapPanController.Instance?.RefreshLayout();
+            MapSegmentScrollController.Instance?.RefreshLayout();
             if (mapContent != null)
                 CqCampMapLayout.RepinStaticEntities(mapContent);
 
@@ -228,6 +303,12 @@ namespace TBH.CQ.Shell
             }
         }
 
+        /// <summary>桌面模式：去掉 StageBand / Sky 调试底色，空地区域透出壁纸。</summary>
+        void ApplyDesktopShellVisuals()
+        {
+            CqDesktopShellVisuals.Apply(shellRoot, passZone, skyBand, stageBand, mapLayer);
+        }
+
         public void RefreshHitRegions() => RefreshPassthrough();
 
         void RefreshPassthrough()
@@ -242,34 +323,6 @@ namespace TBH.CQ.Shell
             if (CqShellController.Instance != null && CqShellController.Instance.IsGlobalDragActive())
             {
                 wp.SetCaptureAll(true);
-                return;
-            }
-
-            if (CqPopupService.Instance != null && CqPopupService.Instance.IsOpen)
-            {
-                wp.SetCaptureAll(true);
-                wp.SetBlockRects(CollectBlockRects());
-                return;
-            }
-
-            if (CqQuestPanelStub.Instance != null && CqQuestPanelStub.Instance.IsOpen)
-            {
-                wp.SetCaptureAll(true);
-                wp.SetBlockRects(CollectBlockRects());
-                return;
-            }
-
-            if (CqHudPanelStub.Instance != null && CqHudPanelStub.Instance.IsOpen)
-            {
-                wp.SetCaptureAll(true);
-                wp.SetBlockRects(CollectBlockRects());
-                return;
-            }
-
-            if (CqBuildSession.Instance != null && CqBuildSession.Instance.IsPlacing)
-            {
-                wp.SetCaptureAll(false);
-                wp.SetBlockRects(CollectBlockRects());
                 return;
             }
 
@@ -299,7 +352,44 @@ namespace TBH.CQ.Shell
             if (CqShellController.Instance != null)
                 outRects.AddRange(CqShellController.Instance.CollectDragHitRects());
 
+            AppendPanZoneBlockRects(outRects);
+            CqOverlayPassthrough.CollectOpenPanelRects(outRects);
+
             return outRects;
+        }
+
+        /// <summary>
+        /// DECISIONS D-02：间隙可穿透；视口下 55% 横拖带拦截，按住时不拉出桌面方框。
+        /// </summary>
+        void AppendPanZoneBlockRects(List<RectInt> outRects)
+        {
+            if (CqModules.Reel1a)
+            {
+                if (mapLayer != null && ShellUiUtil.TryGetPanZoneClientRect(mapLayer, out var campPan))
+                    outRects.Add(campPan);
+                else if (campSegment != null &&
+                         ShellUiUtil.TryGetPanZoneClientRect(campSegment, out campPan))
+                    outRects.Add(campPan);
+
+                if (mapSegment != null && ShellUiUtil.TryGetPanZoneClientRect(mapSegment, out var mapPan))
+                    outRects.Add(mapPan);
+                return;
+            }
+
+            if (mapLayer != null && ShellUiUtil.TryGetPanZoneClientRect(mapLayer, out var legacy))
+                outRects.Add(legacy);
+            else if (stageBand != null && ShellUiUtil.TryGetPanZoneClientRect(stageBand, out legacy))
+                outRects.Add(legacy);
+        }
+
+        static void AppendRectIfValid(List<RectInt> list, RectTransform rt)
+        {
+            if (rt == null || !rt.gameObject.activeInHierarchy)
+                return;
+            var rect = ShellUiUtil.RectTransformToScreenRect(rt);
+            if (rect.width <= 0 || rect.height <= 0)
+                return;
+            list.Add(rect);
         }
 
         static void AppendIfVisible(List<RectInt> list, MonoBehaviour marker)
@@ -348,14 +438,13 @@ namespace TBH.CQ.Shell
             rt.sizeDelta = new Vector2(width, height);
         }
 
-        static void PinStripRight(RectTransform rt, float stripFrac, float width, float height, float marginRight)
+        static void PinBottomRight(RectTransform rt, float marginRight, float marginBottom, float width, float height)
         {
             if (rt == null)
                 return;
-            rt.anchorMin = new Vector2(1f, 0f);
-            rt.anchorMax = new Vector2(1f, stripFrac);
-            rt.pivot = new Vector2(1f, 0.5f);
-            rt.anchoredPosition = new Vector2(-marginRight, 0f);
+            rt.anchorMin = rt.anchorMax = new Vector2(1f, 0f);
+            rt.pivot = new Vector2(1f, 0f);
+            rt.anchoredPosition = new Vector2(-marginRight, marginBottom);
             rt.sizeDelta = new Vector2(width, height);
         }
 

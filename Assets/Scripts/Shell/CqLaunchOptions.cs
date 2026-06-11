@@ -17,5 +17,15 @@ namespace TBH.CQ.Shell
                     DesktopPassthrough = true;
             }
         }
+
+        [UnityEngine.RuntimeInitializeOnLoadMethod(UnityEngine.RuntimeInitializeLoadType.AfterSceneLoad)]
+        static void EnsureDesktopWindowed()
+        {
+            if (!DesktopPassthrough || UnityEngine.Application.isEditor)
+                return;
+
+            // 对标 Godot WINDOW_MODE_WINDOWED，禁止 Unity 独占整屏（含任务栏）
+            UnityEngine.Screen.fullScreenMode = UnityEngine.FullScreenMode.Windowed;
+        }
     }
 }

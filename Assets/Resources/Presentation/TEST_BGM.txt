@@ -1,0 +1,7 @@
+随机测试 BGM（Idbony · 免费可商用）
+
+Camp 轨 → camp_loop.mp3：愿望（P11）
+Map 轨 → map_loop.mp3：悠闲的午后（P8）
+
+玩法：点击底栏左侧营地 / 右侧地图，双轨会 crossfade 切换音量。
+署名见 CREDITS.txt；设置面板「设」→ 音乐致谢。

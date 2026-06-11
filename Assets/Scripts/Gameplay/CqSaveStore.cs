@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace TBH.CQ.Gameplay
 {
-    /// <summary>PlayerPrefs 简易存档。键前缀 cq_ 避免冲突。</summary>
+    /// <summary>旧散键 PlayerPrefs；仅 <see cref="Save.GameSaveService"/> 迁移时读取。</summary>
     public static class CqSaveStore
     {
         const string GoldKey = "cq_gold";

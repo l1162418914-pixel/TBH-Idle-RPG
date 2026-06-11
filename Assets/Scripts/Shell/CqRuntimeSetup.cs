@@ -31,7 +31,8 @@ namespace TBH.CQ.Shell
                 : null;
             var stageH = stage != null ? stage.rect.height : 0f;
             CqStandaloneDiag.Write(
-                $"[CqRuntimeSetup] desktop={ShellPlatform.UseNativeDesktopShell} screen={Screen.width}x{Screen.height}");
+                $"[CqRuntimeSetup] desktop={ShellPlatform.UseNativeDesktopShell} screen={Screen.width}x{Screen.height} " +
+                $"hudBottom={(canvas != null ? new ShellMetrics(Screen.width, Screen.height).HudDockBottom : 0f):F0}");
         }
 
         void BuildRuntimeUi()
@@ -55,19 +56,21 @@ namespace TBH.CQ.Shell
         static void AttachShellComponents(Canvas canvas, CqUiBuilder.Result result)
         {
             var go = canvas.gameObject;
-            if (go.GetComponent<ShellBootstrap>() == null)
-            {
-                var bootstrap = go.AddComponent<ShellBootstrap>();
-                bootstrap.BindRuntime(
-                    result.ShellRoot,
-                    result.PassZone,
-                    result.SkyBand,
-                    result.StageBand,
-                    result.MapLayer,
-                    result.MapContent,
-                    result.HudDock,
-                    result.QuestHud);
-            }
+            var bootstrap = go.GetComponent<ShellBootstrap>();
+            if (bootstrap == null)
+                bootstrap = go.AddComponent<ShellBootstrap>();
+            bootstrap.BindRuntime(
+                result.ShellRoot,
+                result.PassZone,
+                result.SkyBand,
+                result.StageBand,
+                result.CampSegment,
+                result.MapSegment,
+                result.MapLayer,
+                result.MapContent,
+                result.HudDock,
+                result.QuestHud,
+                result.MapSegmentContent);
 
             if (ShellPlatform.UseNativeDesktopShell)
             {
@@ -96,7 +99,7 @@ namespace TBH.CQ.Shell
             var stripH = Mathf.Max(h * _stripFrac, 160f);
             var y = h - stripH;
 
-            GUI.color = new Color(0f, 1f, 0.3f, 1f);
+            GUI.color = ShellChroma.DebugStripImGui;
             GUI.DrawTexture(new Rect(0f, y, w, stripH), Texture2D.whiteTexture);
 
             GUI.color = Color.white;
@@ -117,15 +120,6 @@ namespace TBH.CQ.Shell
             GUI.color = new Color(0.1f, 0.5f, 1f, 1f);
             GUI.DrawTexture(new Rect(220f, y + 40f, 50f, 70f), Texture2D.whiteTexture);
 
-            GUI.color = new Color(0.1f, 0.1f, 0.12f, 0.92f);
-            GUI.DrawTexture(new Rect(w - 232f, 12f, 220f, 52f), Texture2D.whiteTexture);
-            var questStyle = new GUIStyle(GUI.skin.label)
-            {
-                alignment = TextAnchor.MiddleCenter,
-                fontSize = 14,
-                normal = { textColor = Color.white }
-            };
-            GUI.Label(new Rect(w - 232f, 12f, 220f, 52f), "击败怪物 (254/500)", questStyle);
         }
     }
 }

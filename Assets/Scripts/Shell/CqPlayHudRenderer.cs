@@ -30,7 +30,7 @@ namespace TBH.CQ.Shell
             var stripH = Mathf.Max(h * StripFrac, 160f);
             var y = h - stripH;
 
-            GUI.color = new Color(0f, 1f, 0.35f, 1f);
+            GUI.color = ShellChroma.DebugStrip;
             GUI.DrawTexture(new Rect(0f, y, w, stripH), Texture2D.whiteTexture);
 
             GUI.color = Color.white;

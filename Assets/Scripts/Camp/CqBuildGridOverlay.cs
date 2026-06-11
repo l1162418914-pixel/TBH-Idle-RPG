@@ -44,7 +44,7 @@ namespace TBH.CQ.Camp
                 rt.anchorMin = Vector2.zero;
                 rt.anchorMax = Vector2.zero;
                 rt.pivot = new Vector2(0f, 0f);
-                rt.anchoredPosition = new Vector2((gridLeft + i) * CqCampGrid.CellWidth, 0f);
+                rt.anchoredPosition = new Vector2((gridLeft + i) * CqCampGrid.CellWidth, CqCampGrid.GroundY);
                 rt.sizeDelta = new Vector2(CqCampGrid.CellWidth - 2f, TileHeight);
             }
 

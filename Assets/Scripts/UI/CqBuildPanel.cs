@@ -16,6 +16,9 @@ namespace TBH.CQ.UI
         RectTransform _panel;
         RectTransform _closeRt;
         readonly System.Collections.Generic.List<RectTransform> _rowRts = new();
+        bool _hasOpenAnchor;
+        RectInt _openAnchorClientRect;
+        CqWindowSpawnGroup _spawnGroup = CqWindowSpawnGroup.TopRight;
         bool _open;
 
         public bool IsOpen => _open;
@@ -51,6 +54,20 @@ namespace TBH.CQ.UI
 
         public void Open()
         {
+            _hasOpenAnchor = false;
+            _spawnGroup = CqWindowSpawnConfig.BuildPanelGroup;
+            _open = true;
+            gameObject.SetActive(true);
+            LayoutPanel();
+            RefreshAffordability();
+            CqOverlayPassthrough.Refresh();
+        }
+
+        public void OpenAtClientRect(RectInt anchorClientRect)
+        {
+            _openAnchorClientRect = anchorClientRect;
+            _hasOpenAnchor = anchorClientRect.width > 0 && anchorClientRect.height > 0;
+            _spawnGroup = CqWindowSpawnConfig.BuildPanelGroup;
             _open = true;
             gameObject.SetActive(true);
             LayoutPanel();
@@ -61,6 +78,7 @@ namespace TBH.CQ.UI
         public void Close()
         {
             _open = false;
+            _hasOpenAnchor = false;
             gameObject.SetActive(false);
             CqOverlayPassthrough.Refresh();
         }
@@ -115,7 +133,7 @@ namespace TBH.CQ.UI
             return true;
         }
 
-        void RefreshAffordability()
+        public void RefreshAffordability()
         {
             long gold = 0;
             if (CqModules.GameState)
@@ -134,6 +152,14 @@ namespace TBH.CQ.UI
                 var afford = gold >= entry.PlaceCost;
                 label.color = afford ? new Color(0.92f, 0.92f, 0.96f, 1f) : new Color(0.72f, 0.52f, 0.52f, 1f);
             }
+        }
+
+        /// <summary>Shell 布局变化时重锚（Hud 上移后建造面板跟随）。</summary>
+        public void Relayout()
+        {
+            if (!_open)
+                return;
+            LayoutPanel();
         }
 
         void BuildUi()
@@ -234,6 +260,26 @@ namespace TBH.CQ.UI
             closeGo.AddComponent<ShellForceInteractive>();
         }
 
+        void LayoutPanel()
+        {
+            if (_panel == null)
+                return;
+            var panelW = _panel.sizeDelta.x;
+            var panelH = _panel.sizeDelta.y;
+            var topLeftClient = CqPanelSpawnUtil.ResolveTopCornerClientTopLeft(
+                panelW,
+                _openAnchorClientRect,
+                _hasOpenAnchor,
+                Screen.width,
+                _spawnGroup);
+            var topLeftScreen = WinClientArea.ClientToUnityScreen(topLeftClient);
+            var anchored = new Vector2(
+                topLeftScreen.x + panelW - Screen.width,
+                topLeftScreen.y - panelH);
+            _panel.anchoredPosition = anchored;
+            RefreshAffordability();
+        }
+
         static RectTransform CreateRow(RectTransform parent, Sprite white, PlaceableBuildingCatalog.Entry entry, float y, float h)
         {
             var go = new GameObject($"Row_{entry.Id}", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
@@ -259,16 +305,6 @@ namespace TBH.CQ.UI
             label.color = Color.white;
             label.raycastTarget = false;
             return rt;
-        }
-
-        void LayoutPanel()
-        {
-            if (_panel == null)
-                return;
-            _panel.anchoredPosition = new Vector2(
-                -ShellLayout.RightHudMargin,
-                ShellLayout.RightHudMargin + ShellLayout.HudHeight + 8f);
-            RefreshAffordability();
         }
 
         static void StretchFill(RectTransform rt, float padX = 0f, float padY = 0f)

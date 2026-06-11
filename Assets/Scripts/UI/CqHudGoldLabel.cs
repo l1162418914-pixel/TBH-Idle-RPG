@@ -24,10 +24,9 @@ namespace TBH.CQ.UI
         {
             if (_label == null)
                 return;
-            var gold = GameStateService.Instance != null
+            _label.text = GameStateService.Instance != null
                 ? GameStateService.Instance.FormatGold()
                 : "12,345";
-            _label.text = $"💰 {gold}";
         }
     }
 }

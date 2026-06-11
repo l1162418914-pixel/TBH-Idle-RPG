@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using TBH.CQ.Platform;
 using UnityEngine;
 
 namespace TBH.CQ.Shell
@@ -41,10 +42,11 @@ namespace TBH.CQ.Shell
             }
             else
             {
-                var w = Display.main.systemWidth;
-                var h = Display.main.systemHeight;
-                Screen.SetResolution(w, h, FullScreenMode.FullScreenWindow);
-                Write($"desktop fullscreen {w}x{h}");
+                WinWorkArea.TryFitGameWindow(true);
+                var area = ShellUiUtil.UsableScreenRect();
+                Write(
+                    $"desktop shell usable={area.width}x{area.height} @ ({area.x},{area.y}) " +
+                    $"screen={Screen.width}x{Screen.height}");
             }
         }
 

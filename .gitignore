@@ -40,3 +40,4 @@ legacy/**/tools/*_out.txt
 # OS
 .DS_Store
 Thumbs.db
+.vscode/

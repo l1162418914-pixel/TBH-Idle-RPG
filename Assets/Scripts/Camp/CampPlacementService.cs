@@ -1,11 +1,12 @@
 using TBH.CQ.Gameplay;
+using TBH.CQ.Gameplay.Save;
 using TBH.CQ.Shell;
 using TBH.CQ.UI;
 using UnityEngine;
 
 namespace TBH.CQ.Camp
 {
-    /// <summary>玩家放置建筑：读档还原 + 写档同步（独立 cq_camp_layout_v1）。</summary>
+    /// <summary>玩家放置建筑：读档还原 + 写档同步（统一 cq_save_v1）。</summary>
     public sealed class CampPlacementService : MonoBehaviour
     {
         public static CampPlacementService Instance { get; private set; }
@@ -42,7 +43,9 @@ namespace TBH.CQ.Camp
                 return;
             _restoredContentId = contentId;
 
-            var saved = CqCampPlacementSave.Load();
+            var saved = GameSaveService.Instance != null
+                ? GameSaveService.Instance.GetPlacements()
+                : System.Array.Empty<PlacementSaveEntry>();
             if (saved.Length == 0)
                 return;
 
@@ -91,6 +94,13 @@ namespace TBH.CQ.Camp
                 });
             }
 
+            if (GameSaveService.Instance != null)
+            {
+                GameSaveService.Instance.Persist();
+                CqStandaloneDiag.Write($"[CampPlacement] saved {list.Count} placements (unified)");
+                return;
+            }
+
             CqCampPlacementSave.Save(list.ToArray());
             CqCampPlacementSave.Flush();
             CqStandaloneDiag.Write($"[CampPlacement] saved {list.Count} placements");
@@ -98,6 +108,9 @@ namespace TBH.CQ.Camp
 
         public void ClearSave()
         {
+            if (GameSaveService.Instance?.Current?.camp != null)
+                GameSaveService.Instance.Current.camp.placements = System.Array.Empty<PlacementSaveEntry>();
+            GameSaveService.Instance?.Persist();
             CqCampPlacementSave.DeleteAll();
             _restoredContentId = -1;
             CqStandaloneDiag.Write("[CampPlacement] cleared save");

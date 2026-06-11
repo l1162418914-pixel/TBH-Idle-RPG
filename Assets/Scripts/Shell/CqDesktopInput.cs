@@ -25,6 +25,8 @@ namespace TBH.CQ.Shell
                     return;
                 if (CqQuestPanelStub.Instance != null && CqQuestPanelStub.Instance.TryCloseOnEsc())
                     return;
+                if (CqSettingsPanel.Instance != null && CqSettingsPanel.Instance.TryCloseOnEsc())
+                    return;
                 if (CqHudPanelStub.Instance != null && CqHudPanelStub.Instance.TryCloseOnEsc())
                     return;
                 if (CqBuildSession.Instance != null && CqBuildSession.Instance.TryCloseOnEsc())

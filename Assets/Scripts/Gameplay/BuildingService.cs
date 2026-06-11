@@ -1,4 +1,6 @@
 using System.Collections.Generic;
+using TBH.CQ.Gameplay.Idle;
+using TBH.CQ.Gameplay.Save;
 using TBH.CQ.Shell;
 using TBH.CQ.UI;
 using UnityEngine;
@@ -11,6 +13,7 @@ namespace TBH.CQ.Gameplay
         public static BuildingService Instance { get; private set; }
 
         readonly Dictionary<string, int> _levels = new();
+        public event System.Action<string> StateChanged;
 
         void Awake()
         {
@@ -41,6 +44,12 @@ namespace TBH.CQ.Gameplay
         public bool IsMaxLevel(string buildingId) =>
             GetLevel(buildingId) >= GetMaxLevel(buildingId);
 
+        public void SetLevel(string buildingId, int level)
+        {
+            _levels[buildingId] = Mathf.Max(1, level);
+            RaiseStateChanged("set_level");
+        }
+
         public void LoadFromSave()
         {
             if (!CqModules.SaveLoad)
@@ -48,16 +57,38 @@ namespace TBH.CQ.Gameplay
 
             _levels.Clear();
             foreach (var id in BuildingCatalog.AllIds)
-                _levels[id] = CqSaveStore.LoadBuildingLevel(id);
+                _levels[id] = 1;
+
+            if (GameSaveService.Instance != null)
+                GameSaveService.Instance.ApplyBuildingLevels(this);
+            else
+            {
+                foreach (var id in BuildingCatalog.AllIds)
+                    _levels[id] = CqSaveStore.LoadBuildingLevel(id);
+            }
+
+            RaiseStateChanged("loaded");
+        }
+
+        public BuildingLevelSaveEntry[] ExportLevelsForSave()
+        {
+            var list = new List<BuildingLevelSaveEntry>();
+            foreach (var id in BuildingCatalog.AllIds)
+            {
+                list.Add(new BuildingLevelSaveEntry
+                {
+                    id = id,
+                    level = GetLevel(id)
+                });
+            }
+            return list.ToArray();
         }
 
         public void SaveLevels()
         {
             if (!CqModules.SaveLoad)
                 return;
-
-            foreach (var kv in _levels)
-                CqSaveStore.SaveBuildingLevel(kv.Key, kv.Value);
+            GameSaveService.Instance?.Persist();
         }
 
         public string BuildPopupBody(string buildingId, string fallbackBody)
@@ -75,7 +106,16 @@ namespace TBH.CQ.Gameplay
             else
                 upgradeLine = $"升级消耗：{cost:N0} 金币";
 
-            return $"Lv.{lv}/{max}\n{fallbackBody}\n\n{upgradeLine}";
+            return $"Lv.{lv}/{max}\n{fallbackBody}\n\n{upgradeLine}{BuildIdleChainSection(buildingId)}";
+        }
+
+        static string BuildIdleChainSection(string buildingId)
+        {
+            if (!CqModules.IdleSlowChain || buildingId != "training")
+                return string.Empty;
+            if (IdleChainService.Instance == null)
+                return string.Empty;
+            return "\n\n" + IdleChainService.Instance.FormatTrainingStatus();
         }
 
         public void OnBuildingPopupOpened(string buildingId, string fallbackBody)
@@ -90,6 +130,12 @@ namespace TBH.CQ.Gameplay
             CqStandaloneDiag.Write($"[Building] slot {slotIndex} @ {buildingId}");
             if (!CqModules.Buildings)
                 return;
+
+            if (CqModules.IdleSlowChain && buildingId == "training" && slotIndex == 0)
+            {
+                if (IdleChainService.Instance?.TryStartTrainingSlow() == true)
+                    RefreshOpenPopup(buildingId);
+            }
         }
 
         public bool TryUpgrade(string buildingId)
@@ -118,6 +164,7 @@ namespace TBH.CQ.Gameplay
             _levels[buildingId] = GetLevel(buildingId) + 1;
             if (CqModules.SaveLoad)
                 SaveLevels();
+            RaiseStateChanged("upgraded");
 
             CqStandaloneDiag.Write($"[Building] upgraded {buildingId} → Lv.{GetLevel(buildingId)}");
             RefreshOpenPopup(buildingId);
@@ -133,5 +180,7 @@ namespace TBH.CQ.Gameplay
                 return;
             OnBuildingPopupOpened(buildingId, popup.CurrentSource.PopupBody);
         }
+
+        void RaiseStateChanged(string reason) => StateChanged?.Invoke(reason ?? "unknown");
     }
 }

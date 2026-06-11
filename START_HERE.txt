@@ -1,8 +1,12 @@
-TBH CQ — 基础版快速开始
+TBH CQ — 快速开始（唯一目录 TBH_Idle_RPG_v2）
 
+  ★ 日常：双击 START.vbs 或 一键进入.vbs  →  直接进游戏（无黑窗）
+    或 START.cmd / 一键进入.cmd（带一行提示）
+
+  首次 / 改代码后：
   1. 关掉 Unity 编辑器
   2. 双击 BUILD.cmd  →  等到 [3/3] OK!
-  3. 双击 PLAY_DESKTOP.cmd  →  桌面穿透联测
+     （一键进入在缺 exe 时也会询问是否自动编译）
 
 联测清单：docs/TEST_CHECKLIST.md
 
@@ -12,9 +16,11 @@ BUILD 成功标志：
 
 PLAY_DESKTOP 成功标志：
   - 上方见桌面壁纸，可点穿
-  - 下方绿条 + 建筑/单位
-  - 日志 Build\TBH_CQ_last_run.txt
-
-Esc 优先级：关弹窗 → 关任务面板 → 退出（仅桌面模式）
+  - 下方底栏：建筑/单位可见，空地透明（无绿幕）
+  - 任务栏不被遮挡
+  - 日志 Build\TBH_CQ_last_run.txt 含 [DesktopShellVisuals]
 
 普通窗口预览：PLAY.cmd（1280x720，无穿透）
+打开 Unity：OPEN_UNITY.cmd
+
+Esc 优先级：关弹窗 → 关任务面板 → 退出（仅桌面模式）

@@ -12,9 +12,13 @@ namespace TBH.CQ.UI
 
         RectTransform _panel;
         RectTransform _closeRt;
+        RectTransform _titleRt;
         Button _closeBtn;
         Text _bodyLabel;
         bool _open;
+        bool _dragging;
+        Vector2 _dragLastClient;
+        Vector2 _panelDragOffset;
 
         public bool IsOpen => _open;
 
@@ -59,6 +63,7 @@ namespace TBH.CQ.UI
         public void Open()
         {
             _open = true;
+            _dragging = false;
             gameObject.SetActive(true);
             LayoutPanel();
             CqOverlayPassthrough.Refresh();
@@ -74,9 +79,42 @@ namespace TBH.CQ.UI
         public void Close()
         {
             _open = false;
+            _dragging = false;
             gameObject.SetActive(false);
             CqOverlayPassthrough.Refresh();
             CqStandaloneDiag.Write("[QuestPanel] close");
+        }
+
+        void Update()
+        {
+            if (!_open)
+                return;
+
+            if (_dragging)
+            {
+                if (!WinMouseInput.IsLeftHeld())
+                    _dragging = false;
+                else
+                {
+                    var client = WinMouseInput.ClientPosition;
+                    var delta = client - _dragLastClient;
+                    _dragLastClient = client;
+                    _panelDragOffset += new Vector2(delta.x, -delta.y);
+                }
+            }
+            else if (WinMouseInput.LeftDown)
+            {
+                var screen = WinMouseInput.ScreenPosition;
+                if (_titleRt != null &&
+                    RectTransformUtility.RectangleContainsScreenPoint(_titleRt, screen, null) &&
+                    (_closeRt == null || !RectTransformUtility.RectangleContainsScreenPoint(_closeRt, screen, null)))
+                {
+                    _dragging = true;
+                    _dragLastClient = WinMouseInput.ClientPosition;
+                }
+            }
+
+            LayoutPanel();
         }
 
         public bool TryCloseOnEsc()
@@ -92,6 +130,18 @@ namespace TBH.CQ.UI
             if (!_open || _panel == null)
                 return false;
             return RectTransformUtility.RectangleContainsScreenPoint(_panel, screenPos, null);
+        }
+
+        public bool TryGetPanelClientRect(out RectInt rect)
+        {
+            if (!_open || _panel == null)
+            {
+                rect = default;
+                return false;
+            }
+
+            rect = ShellUiUtil.RectTransformToScreenRect(_panel);
+            return rect.width > 0 && rect.height > 0;
         }
 
         public bool TryHandleDesktopClick(Vector2 screenPos)
@@ -142,14 +192,14 @@ namespace TBH.CQ.UI
 
             var titleGo = new GameObject("Title", typeof(RectTransform), typeof(CanvasRenderer), typeof(Text));
             titleGo.transform.SetParent(_panel, false);
-            var titleRt = titleGo.GetComponent<RectTransform>();
-            titleRt.anchorMin = new Vector2(0f, 1f);
-            titleRt.anchorMax = new Vector2(1f, 1f);
-            titleRt.pivot = new Vector2(0.5f, 1f);
-            titleRt.anchoredPosition = Vector2.zero;
-            titleRt.sizeDelta = new Vector2(-24f, 32f);
-            titleRt.offsetMin = new Vector2(12f, -36f);
-            titleRt.offsetMax = new Vector2(-12f, -4f);
+            _titleRt = titleGo.GetComponent<RectTransform>();
+            _titleRt.anchorMin = new Vector2(0f, 1f);
+            _titleRt.anchorMax = new Vector2(1f, 1f);
+            _titleRt.pivot = new Vector2(0.5f, 1f);
+            _titleRt.anchoredPosition = Vector2.zero;
+            _titleRt.sizeDelta = new Vector2(-24f, 32f);
+            _titleRt.offsetMin = new Vector2(12f, -36f);
+            _titleRt.offsetMax = new Vector2(-12f, -4f);
             var title = titleGo.GetComponent<Text>();
             title.text = "任务";
             title.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
@@ -208,7 +258,7 @@ namespace TBH.CQ.UI
 
             var margin = ShellLayout.QuestHudMargin;
             var hudH = ShellLayout.QuestHudHeight;
-            _panel.anchoredPosition = new Vector2(-margin, -(margin + hudH + 8f));
+            _panel.anchoredPosition = new Vector2(-margin, -(margin + hudH + 8f)) + _panelDragOffset;
         }
 
         static void StretchFill(RectTransform rt)

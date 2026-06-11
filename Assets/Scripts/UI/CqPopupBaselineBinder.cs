@@ -41,7 +41,12 @@ namespace TBH.CQ.UI
                     continue;
                 var label = cell.GetComponentInChildren<Text>();
                 if (label != null)
-                    label.text = i < BuildingSlotLabels.Length ? BuildingSlotLabels[i] : "槽位";
+                {
+                    if (pickable.ContentId == "training" && CqModules.IdleSlowChain && i == 0)
+                        label.text = "慢训";
+                    else
+                        label.text = i < BuildingSlotLabels.Length ? BuildingSlotLabels[i] : "槽位";
+                }
             }
         }
 

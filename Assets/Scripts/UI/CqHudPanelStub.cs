@@ -13,10 +13,17 @@ namespace TBH.CQ.UI
 
         RectTransform _panel;
         RectTransform _closeRt;
+        RectTransform _titleRt;
         Text _titleLabel;
         Text _bodyLabel;
         CqHudMenuId? _current;
+        bool _hasOpenAnchor;
+        RectInt _openAnchorClientRect;
         bool _open;
+        bool _dragging;
+        Vector2 _dragLastClient;
+        Vector2 _panelDragOffset;
+        CqWindowSpawnGroup _spawnGroup = CqWindowSpawnGroup.AutoByAnchor;
 
         public bool IsOpen => _open;
         public CqHudMenuId? CurrentMenu => _current;
@@ -61,11 +68,21 @@ namespace TBH.CQ.UI
 
         public void Open(CqHudMenuId menuId)
         {
+            OpenAtClientRect(menuId, default);
+        }
+
+        public void OpenAtClientRect(CqHudMenuId menuId, RectInt anchorClientRect)
+        {
             if (menuId == CqHudMenuId.Build)
                 return;
             CqBuildSession.Instance?.CloseAll();
+            _openAnchorClientRect = anchorClientRect;
+            _hasOpenAnchor = anchorClientRect.width > 0 && anchorClientRect.height > 0;
             _current = menuId;
+            _spawnGroup = CqWindowSpawnConfig.ResolveHudStubGroup(menuId);
             _open = true;
+            _dragging = false;
+            _panelDragOffset = Vector2.zero;
             ApplyContent(menuId);
             gameObject.SetActive(true);
             LayoutPanel();
@@ -76,10 +93,45 @@ namespace TBH.CQ.UI
         public void Close()
         {
             _open = false;
+            _hasOpenAnchor = false;
+            _dragging = false;
             _current = null;
             gameObject.SetActive(false);
+            CampHudMenuDispatch.ClearActiveMenu();
             CqOverlayPassthrough.Refresh();
             CqStandaloneDiag.Write("[HudPanel] close");
+        }
+
+        void Update()
+        {
+            if (!_open)
+                return;
+
+            if (_dragging)
+            {
+                if (!WinMouseInput.IsLeftHeld())
+                    _dragging = false;
+                else
+                {
+                    var client = WinMouseInput.ClientPosition;
+                    var delta = client - _dragLastClient;
+                    _dragLastClient = client;
+                    _panelDragOffset += new Vector2(delta.x, -delta.y);
+                }
+            }
+            else if (WinMouseInput.LeftDown)
+            {
+                var screen = WinMouseInput.ScreenPosition;
+                if (_titleRt != null &&
+                    RectTransformUtility.RectangleContainsScreenPoint(_titleRt, screen, null) &&
+                    (_closeRt == null || !RectTransformUtility.RectangleContainsScreenPoint(_closeRt, screen, null)))
+                {
+                    _dragging = true;
+                    _dragLastClient = WinMouseInput.ClientPosition;
+                }
+            }
+
+            LayoutPanel();
         }
 
         public bool TryCloseOnEsc()
@@ -95,6 +147,18 @@ namespace TBH.CQ.UI
             if (!_open || _panel == null)
                 return false;
             return RectTransformUtility.RectangleContainsScreenPoint(_panel, screenPos, null);
+        }
+
+        public bool TryGetPanelClientRect(out RectInt rect)
+        {
+            if (!_open || _panel == null)
+            {
+                rect = default;
+                return false;
+            }
+
+            rect = ShellUiUtil.RectTransformToScreenRect(_panel);
+            return rect.width > 0 && rect.height > 0;
         }
 
         public bool TryHandleDesktopClick(Vector2 screenPos)
@@ -173,12 +237,12 @@ namespace TBH.CQ.UI
 
             var titleGo = new GameObject("Title", typeof(RectTransform), typeof(CanvasRenderer), typeof(Text));
             titleGo.transform.SetParent(_panel, false);
-            var titleRt = titleGo.GetComponent<RectTransform>();
-            titleRt.anchorMin = new Vector2(0f, 1f);
-            titleRt.anchorMax = new Vector2(1f, 1f);
-            titleRt.pivot = new Vector2(0.5f, 1f);
-            titleRt.offsetMin = new Vector2(12f, -36f);
-            titleRt.offsetMax = new Vector2(-12f, -4f);
+            _titleRt = titleGo.GetComponent<RectTransform>();
+            _titleRt.anchorMin = new Vector2(0f, 1f);
+            _titleRt.anchorMax = new Vector2(1f, 1f);
+            _titleRt.pivot = new Vector2(0.5f, 1f);
+            _titleRt.offsetMin = new Vector2(12f, -36f);
+            _titleRt.offsetMax = new Vector2(-12f, -4f);
             _titleLabel = titleGo.GetComponent<Text>();
             _titleLabel.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             _titleLabel.fontSize = 17;
@@ -230,8 +294,20 @@ namespace TBH.CQ.UI
         {
             if (_panel == null)
                 return;
-            var margin = ShellLayout.RightHudMargin;
-            _panel.anchoredPosition = new Vector2(-margin, margin + ShellLayout.HudHeight + 8f);
+            var panelW = _panel.sizeDelta.x;
+            var panelH = _panel.sizeDelta.y;
+            var topLeftClient = CqPanelSpawnUtil.ResolveTopCornerClientTopLeft(
+                panelW,
+                _openAnchorClientRect,
+                _hasOpenAnchor,
+                Screen.width,
+                _spawnGroup);
+            var topLeftScreen = WinClientArea.ClientToUnityScreen(topLeftClient);
+            var anchored = new Vector2(
+                topLeftScreen.x + panelW - Screen.width,
+                topLeftScreen.y - panelH);
+
+            _panel.anchoredPosition = anchored + _panelDragOffset;
         }
 
         static void StretchFill(RectTransform rt)

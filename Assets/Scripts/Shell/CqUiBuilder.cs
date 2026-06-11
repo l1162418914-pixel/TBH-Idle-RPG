@@ -1,8 +1,8 @@
 using TBH.CQ.Interaction;
 using TBH.CQ.Camp;
 using TBH.CQ.Gameplay;
+using TBH.CQ.Presentation;
 using TBH.CQ.UI;
-using TBH.CQ.Camp;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -13,7 +13,7 @@ namespace TBH.CQ.Shell
     {
         static Sprite _white;
 
-        const float MapContentWidth = MapPanController.DefaultContentWidth;
+        const float LegacyContentWidth = MapPanController.DefaultContentWidth;
 
         public sealed class Result
         {
@@ -22,8 +22,13 @@ namespace TBH.CQ.Shell
             public RectTransform PassZone;
             public RectTransform SkyBand;
             public RectTransform StageBand;
+            public RectTransform CampSegment;
+            public RectTransform MapSegment;
+            /// <summary>CampMapLayer；与 MapLayer 相同（兼容）。</summary>
             public RectTransform MapLayer;
             public RectTransform MapContent;
+            public RectTransform MapSegmentLayer;
+            public RectTransform MapSegmentContent;
             public RectTransform HudDock;
             public RectTransform QuestHud;
             public float StripFraction;
@@ -53,13 +58,12 @@ namespace TBH.CQ.Shell
             var screenH = Mathf.Max(viewSize.y, 720f);
 
             var strip = ComputeStripFraction(screenH);
-            // 城镇舞台占整条 strip（天空带以后再加）
-            var stage = strip;
+            var stageFrac = strip * (1f - ShellLayout.SkyRatio);
 
             var root = CreateRect("Shell", canvasRt);
             StretchFill(root);
 
-            // 穿透区：桌面模式不绘制 Image（避免上方黑块）；Editor 用蓝色方便辨认
+            // PassZone / Sky / StageBand 为 Shell 同级子节点（对标 Godot main.gd _layout_shell）
             RectTransform passZone;
             if (ShellPlatform.UseNativeDesktopShell)
             {
@@ -72,30 +76,83 @@ namespace TBH.CQ.Shell
                 passZone.GetComponent<Image>().raycastTarget = true;
             }
 
-            var stageBand = CreatePanel("StageBand", root, new Color(0f, 1f, 0.35f, 1f), 0f, 0f, 1f, stage);
-            stageBand.SetAsLastSibling();
-            var stripLabel = ShellPlatform.UseNativeDesktopShell
-                ? "★ 穿透模式 | Esc 退出 ★"
-                : "★ 城镇底栏 ★";
-            CreateLabel(stageBand, stripLabel, 28,
-                ShellPlatform.UseNativeDesktopShell ? Color.white : Color.black);
-
-            // 天空带暂挂 StageBand 顶部细线，便于辨认边界
-            var skyBand = CreatePanel("Sky", stageBand, new Color(0.55f, 0.82f, 1f, 0.85f));
-            StretchAnchors(skyBand, 0f, 1f - ShellLayout.SkyRatio, 1f, 1f);
+            RectTransform skyBand;
+            skyBand = CreatePanel("Sky", root, ShellLayout.SkyBandColor);
+            StretchAnchors(skyBand, 0f, stageFrac, 1f, strip);
             skyBand.GetComponent<Image>().raycastTarget = false;
 
-            var mapLayer = CreateRect("MapLayer", stageBand);
-            StretchFill(mapLayer);
-            mapLayer.gameObject.AddComponent<RectMask2D>();
+            RectTransform stageBand = CreateRect("StageBand", root);
+            StretchAnchors(stageBand, 0f, 0f, 1f, stageFrac);
 
-            var mapContent = CreateRect("Content", mapLayer);
+            // 桌面穿透：无底色、无调试字；Editor 预览才铺暗绿条（非色键绿）
+            if (!ShellPlatform.UseNativeDesktopShell)
+            {
+                var stageFill = stageBand.gameObject.AddComponent<Image>();
+                stageFill.sprite = _white;
+                stageFill.color = new Color(0.1f, 0.38f, 0.16f, 1f);
+                stageFill.raycastTarget = false;
+                CreateLabel(stageBand, "★ 城镇底栏 ★", 28, Color.black);
+            }
+
+            RectTransform campSegment = null;
+            RectTransform mapSegment = null;
+            RectTransform mapLayer;
+            RectTransform mapContent;
+            RectTransform mapSegmentLayer = null;
+            RectTransform mapSegmentContent = null;
+            float campContentWidth;
+
+            if (CqModules.Reel1a)
+            {
+                campSegment = CreateRect("CampSegment", stageBand);
+                mapSegment = CreateRect("MapSegment", stageBand);
+
+                var layoutPresenter = stageBand.gameObject.AddComponent<StageBandLayoutPresenter>();
+                layoutPresenter.Bind(campSegment, mapSegment);
+                layoutPresenter.ApplyCampShare(StageBandPresentationLayout.NeutralCampShare);
+
+                CreateSegmentFloor(campSegment, "CampSegmentFloor", ShellLayout.GroundColor);
+                CreateSegmentFloor(mapSegment, "MapSegmentFloor", ShellLayout.ExpeditionGroundColor);
+
+                mapLayer = CreateRect("CampMapLayer", campSegment);
+                StretchFill(mapLayer);
+                mapLayer.gameObject.AddComponent<RectMask2D>();
+
+                mapContent = CreateRect("CampContent", mapLayer);
+                campContentWidth = ShellLayout.CampContentWidth;
+
+                mapSegmentLayer = CreateRect("MapSegmentLayer", mapSegment);
+                StretchFill(mapSegmentLayer);
+                mapSegmentLayer.gameObject.AddComponent<RectMask2D>();
+
+                mapSegmentContent = CreateRect("MapExpeditionContent", mapSegmentLayer);
+                var mapScroll = mapSegmentLayer.gameObject.AddComponent<MapSegmentScrollController>();
+                mapScroll.PrepareContentLayout(mapSegmentContent, ShellLayout.MapSegmentContentWidth);
+
+                CreatePanel("ExpeditionGround", mapSegmentContent, ShellLayout.ExpeditionGroundColor);
+                var expGround = mapSegmentContent.GetChild(0).GetComponent<RectTransform>();
+                PinBottomStretch(expGround, 0f, 0f, ShellLayout.MapSegmentContentWidth, ShellLayout.GroundHeight);
+
+                if (!ShellPlatform.UseNativeDesktopShell)
+                {
+                    CreateLabel(mapSegmentContent, "→ 远征带 (占位) →", 22, new Color(0.85f, 0.78f, 0.65f, 1f));
+                }
+            }
+            else
+            {
+                mapLayer = CreateRect("MapLayer", stageBand);
+                StretchFill(mapLayer);
+                mapLayer.gameObject.AddComponent<RectMask2D>();
+                mapContent = CreateRect("Content", mapLayer);
+                campContentWidth = LegacyContentWidth;
+            }
+
             var mapPan = mapLayer.gameObject.AddComponent<MapPanController>();
-            mapPan.PrepareContentLayout(mapContent, MapContentWidth);
+            mapPan.PrepareContentLayout(mapContent, campContentWidth);
 
-            CreatePanel("Ground", mapContent, new Color(0.12f, 0.45f, 0.18f, 1f));
+            CreatePanel("Ground", mapContent, ShellLayout.GroundColor);
             var ground = mapContent.GetChild(0).GetComponent<RectTransform>();
-            PinBottomStretch(ground, 0f, 0f, MapContentWidth, 48f);
+            PinBottomStretch(ground, 0f, 0f, campContentWidth, ShellLayout.GroundHeight);
 
             var building = CqMapVisualFactory.BuildBuilding(mapContent, "Building_A",
                 new CqMapVisualFactory.BuildingStyle
@@ -115,7 +172,7 @@ namespace TBH.CQ.Shell
                     Roof = new Color(0.88f, 0.28f, 0.18f, 1f),
                     Trim = new Color(0.35f, 0.22f, 0.18f, 1f)
                 }, 90f, 100f);
-            PinBottomLeft(buildingB, 920f, 20f, 90f, 100f);
+            PinBottomLeft(buildingB, CqModules.Reel1a ? 480f : 920f, 20f, 90f, 100f);
             var buildingBPick = buildingB.gameObject.AddComponent<CqPickable>();
             buildingBPick.ConfigureAsBuilding("training", "训练场", "提升英雄等级。");
 
@@ -126,7 +183,7 @@ namespace TBH.CQ.Shell
                     Roof = new Color(0.55f, 0.38f, 0.72f, 1f),
                     Trim = new Color(0.38f, 0.32f, 0.48f, 1f)
                 }, 85f, 95f);
-            PinBottomLeft(buildingC, 1680f, 28f, 85f, 95f);
+            PinBottomLeft(buildingC, CqModules.Reel1a ? 840f : 1680f, 28f, 85f, 95f);
             var buildingCPick = buildingC.gameObject.AddComponent<CqPickable>();
             buildingCPick.ConfigureAsBuilding("warehouse", "仓库", "存放战利品。");
 
@@ -150,7 +207,7 @@ namespace TBH.CQ.Shell
                     Accent = new Color(0.18f, 0.72f, 0.55f, 1f),
                     Bow = true
                 }, 50f, 74f);
-            PinBottomLeft(unitB, 1280f, 32f, 50f, 74f);
+            PinBottomLeft(unitB, CqModules.Reel1a ? 640f : 1280f, 32f, 50f, 74f);
             var unitBPick = unitB.gameObject.AddComponent<CqPickable>();
             unitBPick.ConfigureAsUnit("archer", "弓手", "远程单位。", 200f);
 
@@ -165,28 +222,29 @@ namespace TBH.CQ.Shell
             var unitCPick = unitC.gameObject.AddComponent<CqPickable>();
             unitCPick.ConfigureAsUnit("squire", "随从", "在铁匠铺附近闲逛。", 220f);
 
-            var questHud = CreatePanel("QuestHud", stageBand, new Color(0.08f, 0.08f, 0.1f, 0.92f));
-            PinTopRight(questHud, 12f, 12f, 220f, 52f);
-            CreateLabel(questHud, "击败怪物 (254/500)");
-            questHud.gameObject.AddComponent<CqQuestHudClick>();
-            questHud.gameObject.AddComponent<CqQuestProgressLabel>();
-
-            var hudDock = CreatePanel("HudDock", stageBand, new Color(0.06f, 0.06f, 0.08f, 0.88f));
+            var hudDock = CreateRect("HudDock", root);
             hudDock.gameObject.AddComponent<CqHudDockMenu>();
+            var shellMetrics = new ShellMetrics(viewSize.x, screenH);
+            PinBottomRight(hudDock, ShellLayout.RightHudMargin, shellMetrics.HudDockBottom,
+                ShellLayout.HudWidth, ShellLayout.HudHeight);
 
-            mapPan.Configure(mapContent, questHud, MapContentWidth);
+            mapPan.Configure(mapContent, null, campContentWidth);
             CqCampMapLayout.RepinStaticEntities(mapContent);
 
             if (CqModules.BuildingPlacement)
             {
-                CqBuildSession.EnsureInstance().Bind(mapContent, MapContentWidth);
+                CqBuildSession.EnsureInstance().Bind(mapContent, campContentWidth);
                 CqBuildPanel.EnsureInstance();
             }
 
             ForceCanvasScreenSize(canvas);
             Canvas.ForceUpdateCanvases();
-            stageBand.SetAsLastSibling();
-            questHud.SetAsLastSibling();
+            if (ShellPlatform.UseNativeDesktopShell)
+            {
+                CqDesktopShellVisuals.Apply(root, passZone, skyBand, stageBand, mapLayer);
+                if (mapSegmentLayer != null)
+                    CqDesktopShellVisuals.StripBackdrop(mapSegmentLayer);
+            }
 
             return new Result
             {
@@ -195,10 +253,14 @@ namespace TBH.CQ.Shell
                 PassZone = passZone,
                 SkyBand = skyBand,
                 StageBand = stageBand,
+                CampSegment = campSegment,
+                MapSegment = mapSegment,
                 MapLayer = mapLayer,
                 MapContent = mapContent,
+                MapSegmentLayer = mapSegmentLayer,
+                MapSegmentContent = mapSegmentContent,
                 HudDock = hudDock,
-                QuestHud = questHud,
+                QuestHud = null,
                 StripFraction = strip
             };
         }
@@ -331,7 +393,7 @@ namespace TBH.CQ.Shell
             return rt;
         }
 
-        static void CreateLabel(RectTransform parent, string text, int fontSize = 14, Color? color = null)
+        static Text CreateLabel(RectTransform parent, string text, int fontSize = 14, Color? color = null)
         {
             var go = new GameObject("Label", typeof(RectTransform), typeof(CanvasRenderer), typeof(Text));
             go.transform.SetParent(parent, false);
@@ -345,6 +407,22 @@ namespace TBH.CQ.Shell
             label.fontSize = fontSize;
             label.fontStyle = FontStyle.Bold;
             label.raycastTarget = false;
+            return label;
+        }
+
+        static void AddGoldTrim(RectTransform parent, float inset)
+        {
+            var trimGo = new GameObject("GoldTrim", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+            trimGo.transform.SetParent(parent, false);
+            trimGo.transform.SetAsFirstSibling();
+            var trimRt = trimGo.GetComponent<RectTransform>();
+            StretchFill(trimRt);
+            trimRt.offsetMin = new Vector2(inset, inset);
+            trimRt.offsetMax = new Vector2(-inset, -inset);
+            var trimImg = trimGo.GetComponent<Image>();
+            trimImg.sprite = _white;
+            trimImg.color = new Color(0.85f, 0.72f, 0.28f, 0.55f);
+            trimImg.raycastTarget = false;
         }
 
         static void StretchFill(RectTransform rt)
@@ -390,6 +468,28 @@ namespace TBH.CQ.Shell
             rt.pivot = Vector2.one;
             rt.anchoredPosition = new Vector2(-marginRight, -marginTop);
             rt.sizeDelta = new Vector2(w, h);
+        }
+
+        static void PinBottomRight(RectTransform rt, float marginRight, float marginBottom, float w, float h)
+        {
+            rt.anchorMin = rt.anchorMax = new Vector2(1f, 0f);
+            rt.pivot = new Vector2(1f, 0f);
+            rt.anchoredPosition = new Vector2(-marginRight, marginBottom);
+            rt.sizeDelta = new Vector2(w, h);
+        }
+
+        /// <summary>段内固定底栏：不随 Content 滚动，填满 Camp/Map 视口宽度。</summary>
+        static void CreateSegmentFloor(RectTransform segment, string name, Color color)
+        {
+            var floor = CreatePanel(name, segment, color);
+            floor.transform.SetAsFirstSibling();
+            var rt = floor;
+            rt.anchorMin = new Vector2(0f, 0f);
+            rt.anchorMax = new Vector2(1f, 0f);
+            rt.pivot = new Vector2(0.5f, 0f);
+            rt.anchoredPosition = Vector2.zero;
+            rt.sizeDelta = new Vector2(0f, ShellLayout.GroundHeight);
+            floor.GetComponent<Image>().raycastTarget = false;
         }
     }
 }

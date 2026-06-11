@@ -1,6 +1,7 @@
 using TBH.CQ.Camp;
 using TBH.CQ.Interaction;
 using TBH.CQ.Platform;
+using TBH.CQ.Gameplay;
 using TBH.CQ.Shell;
 using UnityEngine;
 
@@ -12,7 +13,6 @@ namespace TBH.CQ.UI
     {
         public const float DefaultContentWidth = 3200f;
         const float WheelStep = 96f;
-        const float PanZoneHeightRatio = 0.55f;
         const float KeyPanStep = 12f;
 
         public static MapPanController Instance { get; private set; }
@@ -20,6 +20,7 @@ namespace TBH.CQ.UI
         RectTransform _viewport;
         RectTransform _content;
         RectTransform _questHud;
+        float _nominalContentWidth = DefaultContentWidth;
         float _contentWidth = DefaultContentWidth;
         float _scrollX;
         float _lastViewW = -1f;
@@ -49,6 +50,7 @@ namespace TBH.CQ.UI
         {
             _content = content;
             _questHud = questHud;
+            _nominalContentWidth = contentWidth;
             _contentWidth = contentWidth;
             RefreshLayout();
         }
@@ -57,14 +59,20 @@ namespace TBH.CQ.UI
         public void PrepareContentLayout(RectTransform content, float contentWidth)
         {
             _content = content;
+            _nominalContentWidth = contentWidth;
             _contentWidth = contentWidth;
             SetupContentSize();
         }
 
         public void RefreshLayout()
         {
-            SetupContentSize();
+            if (_content == null)
+                return;
+
             var viewW = ResolveViewWidth();
+            _contentWidth = Mathf.Max(_nominalContentWidth, viewW);
+            SetupContentSize();
+            CqCampMapLayout.StretchScrollGround(_content, "Ground", _contentWidth);
             _lastViewW = viewW;
             _scrollX = ClampScroll(_scrollX);
             ApplyScroll();
@@ -92,6 +100,12 @@ namespace TBH.CQ.UI
             if (Mathf.Abs(WinMouseInput.ScrollDeltaY) > 0.01f)
                 TryWheelScroll(WinMouseInput.ScrollDeltaY);
 
+            if (Input.GetKey(KeyCode.LeftArrow) || Input.GetKey(KeyCode.RightArrow))
+            {
+                if (!IsClientInViewportForKeys())
+                    return;
+            }
+
             if (Input.GetKey(KeyCode.LeftArrow))
                 ScrollBy(-KeyPanStep);
             if (Input.GetKey(KeyCode.RightArrow))
@@ -107,9 +121,9 @@ namespace TBH.CQ.UI
         {
             if (_viewport == null || _content == null)
                 return false;
-            if (CqPopupService.Instance != null && CqPopupService.Instance.IsOpen)
-                return false;
             if (CqShellController.Instance != null && CqShellController.Instance.IsGlobalDragActive())
+                return false;
+            if (CqBuildSession.Instance != null && CqBuildSession.Instance.IsActive)
                 return false;
             return true;
         }
@@ -122,15 +136,17 @@ namespace TBH.CQ.UI
             _content.anchorMin = new Vector2(0f, 0f);
             _content.anchorMax = new Vector2(0f, 1f);
             _content.pivot = new Vector2(0f, 0f);
-            _content.anchoredPosition = Vector2.zero;
             _content.sizeDelta = new Vector2(_contentWidth, 0f);
         }
 
         void TryWheelScroll(float direction)
         {
-            if (!IsClientInMapLayer(WinMouseInput.ClientPosition))
+            var client = WinMouseInput.ClientPosition;
+            if (!IsClientInMapLayer(client) && !IsClientInPanZone(client))
                 return;
             if (IsOverHudDock(WinMouseInput.ScreenPosition) || IsOverQuestHud(WinMouseInput.ScreenPosition))
+                return;
+            if (CqBuildSession.Instance != null && CqBuildSession.Instance.IsActive)
                 return;
             if (PickableProbe.Instance?.GetHovered() != null)
                 return;
@@ -160,7 +176,7 @@ namespace TBH.CQ.UI
             if (!WinMouseInput.LeftDown)
                 return;
 
-            if (CqBuildSession.Instance != null && CqBuildSession.Instance.IsPlacing)
+            if (CqBuildSession.Instance != null && CqBuildSession.Instance.IsActive)
                 return;
 
             if (IsOverStripUi(screen) || PickableProbe.Instance?.GetHovered() != null)
@@ -192,7 +208,7 @@ namespace TBH.CQ.UI
             if (!Input.GetMouseButtonDown(0))
                 return;
 
-            if (CqBuildSession.Instance != null && CqBuildSession.Instance.IsPlacing)
+            if (CqBuildSession.Instance != null && CqBuildSession.Instance.IsActive)
                 return;
 
             if (IsOverStripUi(screen) || PickableProbe.Instance?.GetHovered() != null)
@@ -246,21 +262,40 @@ namespace TBH.CQ.UI
             _content.anchoredPosition = new Vector2(_scrollX, 0f);
         }
 
+        bool IsClientInViewportForKeys()
+        {
+            if (CqModules.Reel1a)
+                return IsClientInMapLayer(WinMouseInput.ClientPosition);
+            return true;
+        }
+
         bool IsClientInMapLayer(Vector2 clientPos)
         {
-            if (!TryGetStripClientRect(out var rect))
+            if (CqModules.Reel1a && _viewport != null)
+            {
+                var rect = ShellUiUtil.RectTransformToScreenRect(_viewport);
+                if (rect.width > 0 && rect.height > 0)
+                    return clientPos.x >= rect.x && clientPos.x < rect.xMax &&
+                           clientPos.y >= rect.y && clientPos.y < rect.yMax;
+            }
+
+            if (!TryGetStripClientRect(out var stripRect))
                 return false;
-            return clientPos.x >= rect.x && clientPos.x < rect.xMax &&
-                   clientPos.y >= rect.y && clientPos.y < rect.yMax;
+            return clientPos.x >= stripRect.x && clientPos.x < stripRect.xMax &&
+                   clientPos.y >= stripRect.y && clientPos.y < stripRect.yMax;
         }
 
         bool IsClientInPanZone(Vector2 clientPos)
         {
-            if (!TryGetStripClientRect(out var rect))
+            if (_viewport != null && ShellUiUtil.TryGetPanZoneClientRect(_viewport, out var panZone))
+                return ShellUiUtil.ClientPointInRect(clientPos, panZone);
+
+            if (!TryGetStripClientRect(out var stripRect))
                 return false;
-            var panTop = rect.y + Mathf.RoundToInt(rect.height * (1f - PanZoneHeightRatio));
-            return clientPos.x >= rect.x && clientPos.x < rect.xMax &&
-                   clientPos.y >= panTop && clientPos.y < rect.yMax;
+
+            var panTop = stripRect.y + Mathf.RoundToInt(stripRect.height * (1f - ShellLayout.PanZoneHeightRatio));
+            panZone = new RectInt(stripRect.x, panTop, stripRect.width, stripRect.yMax - panTop);
+            return ShellUiUtil.ClientPointInRect(clientPos, panZone);
         }
 
         bool TryGetStripClientRect(out RectInt rect)
@@ -281,7 +316,7 @@ namespace TBH.CQ.UI
 
         bool IsOverStripUi(Vector2 screenPos) =>
             IsOverQuestHud(screenPos) || IsOverHudDock(screenPos) ||
-            IsOverBuildUi(screenPos);
+            IsOverMusicPlayer(screenPos) || IsOverBuildUi(screenPos);
 
         bool IsOverBuildUi(Vector2 screenPos) =>
             CqBuildPanel.EnsureInstance().IsOpen &&
@@ -291,6 +326,14 @@ namespace TBH.CQ.UI
         {
             var dock = CqHudDockMenu.Instance;
             return dock != null && dock.ContainsScreenPoint(screenPos);
+        }
+
+        bool IsOverMusicPlayer(Vector2 screenPos)
+        {
+            if (!CqModules.MusicPlayerUi)
+                return false;
+            var music = CqMusicPlayerDock.Instance;
+            return music != null && music.ContainsScreenPoint(screenPos);
         }
 
         bool IsOverQuestHud(Vector2 screenPos)

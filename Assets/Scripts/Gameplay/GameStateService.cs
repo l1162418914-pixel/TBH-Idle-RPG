@@ -1,3 +1,4 @@
+using TBH.CQ.Gameplay.Save;
 using TBH.CQ.Shell;
 using TBH.CQ.UI;
 using UnityEngine;
@@ -16,6 +17,7 @@ namespace TBH.CQ.Gameplay
         public long Gold { get; private set; } = DefaultGold;
         public int QuestKills { get; private set; } = DefaultQuestKills;
         public int QuestTarget { get; private set; } = DefaultQuestTarget;
+        public event System.Action<string> StateChanged;
 
         void Awake()
         {
@@ -75,6 +77,7 @@ namespace TBH.CQ.Gameplay
             Gold -= amount;
             RefreshHudLabels();
             PersistIfNeeded();
+            RaiseStateChanged("gold_spent");
             if (!string.IsNullOrEmpty(reason))
                 CqStandaloneDiag.Write($"[Gold] -{amount} ({reason}) left={Gold}");
             return true;
@@ -87,6 +90,7 @@ namespace TBH.CQ.Gameplay
             Gold += amount;
             RefreshHudLabels();
             PersistIfNeeded();
+            RaiseStateChanged("gold_added");
             if (!string.IsNullOrEmpty(reason))
                 CqStandaloneDiag.Write($"[Gold] +{amount} ({reason}) total={Gold}");
         }
@@ -104,7 +108,9 @@ namespace TBH.CQ.Gameplay
             if (!CqModules.GameState)
                 return;
 
-            if (CqModules.SaveLoad)
+            if (CqModules.SaveLoad && GameSaveService.Instance != null)
+                GameSaveService.Instance.ApplyCampToGameState(this);
+            else if (CqModules.SaveLoad)
             {
                 Gold = CqSaveStore.LoadGold(DefaultGold);
                 QuestKills = CqSaveStore.LoadQuestKills(DefaultQuestKills);
@@ -112,7 +118,15 @@ namespace TBH.CQ.Gameplay
 
             BuildingService.Instance?.LoadFromSave();
             RefreshHudLabels();
+            RaiseStateChanged("loaded");
             CqStandaloneDiag.Write($"[GameState] load gold={Gold} quest={QuestKills}/{QuestTarget}");
+        }
+
+        internal void ApplyFromSave(long gold, int questKills)
+        {
+            Gold = gold;
+            QuestKills = questKills;
+            RaiseStateChanged("applied_from_save");
         }
 
         public void Save()
@@ -120,12 +134,20 @@ namespace TBH.CQ.Gameplay
             if (!CqModules.SaveLoad)
                 return;
 
-            CqSaveStore.SaveGold(Gold);
-            CqSaveStore.SaveQuestKills(QuestKills);
-            BuildingService.Instance?.SaveLevels();
-            CqSaveStore.Flush();
+            if (GameSaveService.Instance != null)
+                GameSaveService.Instance.Persist();
+            else
+            {
+                CqSaveStore.SaveGold(Gold);
+                CqSaveStore.SaveQuestKills(QuestKills);
+                BuildingService.Instance?.SaveLevels();
+                CqSaveStore.Flush();
+            }
+
             CqStandaloneDiag.Write("[GameState] save");
         }
+
+        void RaiseStateChanged(string reason) => StateChanged?.Invoke(reason ?? "unknown");
 
         void PersistIfNeeded()
         {

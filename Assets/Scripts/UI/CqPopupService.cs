@@ -1,4 +1,6 @@
+using TBH.CQ.Camp;
 using TBH.CQ.Interaction;
+using TBH.CQ.Platform;
 using TBH.CQ.Shell;
 using UnityEngine;
 using UnityEngine.UI;
@@ -50,6 +52,15 @@ namespace TBH.CQ.UI
         public bool TryHandleDesktopClick(Vector2 screenPos) =>
             _popup != null && _popup.TryHandleDesktopClick(screenPos);
 
+        public bool TryGetPanelClientRect(out RectInt rect)
+        {
+            if (_popup != null)
+                return _popup.TryGetPanelClientRect(out rect);
+
+            rect = default;
+            return false;
+        }
+
         public CqPickable CurrentSource => _source;
 
         public void SetBodyText(string text) => _popup?.SetBodyText(text);
@@ -76,6 +87,11 @@ namespace TBH.CQ.UI
         }
 
         public void ToggleFrom(CqPickable pickable)
+        {
+            ToggleFrom(pickable, BuildCursorAnchorClientRect());
+        }
+
+        public void ToggleFrom(CqPickable pickable, RectInt anchorClientRect)
         {
             if (pickable == null)
                 return;
@@ -105,11 +121,16 @@ namespace TBH.CQ.UI
                 return;
             }
 
-            _popup?.OpenFor(pickable);
+            _popup?.OpenFor(pickable, anchorClientRect);
         }
 
         /// <summary>始终打开（滚屏 / Hud 链建筑用，非 toggle）。</summary>
         public void OpenFrom(CqPickable pickable)
+        {
+            OpenFrom(pickable, default);
+        }
+
+        public void OpenFrom(CqPickable pickable, RectInt anchorClientRect)
         {
             if (pickable == null)
                 return;
@@ -132,13 +153,14 @@ namespace TBH.CQ.UI
                 return;
             }
 
-            _popup?.OpenFor(pickable);
+            _popup?.OpenFor(pickable, anchorClientRect);
         }
 
         public void Close()
         {
             _popup?.Close();
             _source = null;
+            CampHudMenuDispatch.ClearActiveMenu();
         }
 
         public bool TryCloseOnEsc()
@@ -147,6 +169,15 @@ namespace TBH.CQ.UI
                 return false;
             Close();
             return true;
+        }
+
+        static RectInt BuildCursorAnchorClientRect()
+        {
+            var client = WinMouseInput.ClientPosition;
+            const int size = 6;
+            var x = Mathf.RoundToInt(client.x) - size / 2;
+            var y = Mathf.RoundToInt(client.y) - size / 2;
+            return new RectInt(x, y, size, size);
         }
     }
 }

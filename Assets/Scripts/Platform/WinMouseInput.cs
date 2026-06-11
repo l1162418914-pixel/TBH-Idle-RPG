@@ -57,6 +57,18 @@ namespace TBH.CQ.Platform
 
         public static void PollWheel()
         {
+            _scrollDeltaY = 0f;
+
+#if UNITY_STANDALONE_WIN || UNITY_EDITOR_WIN
+            if (UseWin32)
+            {
+                WinMouseWheelHook.EnsureInstalled();
+                _scrollDeltaY = WinMouseWheelHook.ConsumeAccumulatedDelta();
+                if (Mathf.Abs(_scrollDeltaY) > 0.001f)
+                    return;
+            }
+#endif
+
             _scrollDeltaY = Input.mouseScrollDelta.y;
             if (Mathf.Abs(_scrollDeltaY) > 0.001f)
                 return;
@@ -82,8 +94,7 @@ namespace TBH.CQ.Platform
                         return new Vector2(pt.X, pt.Y);
                 }
 
-                var mp = Input.mousePosition;
-                return new Vector2(mp.x, Screen.height - mp.y);
+                return WinClientArea.UnityScreenToClient(Input.mousePosition);
             }
         }
 
@@ -92,7 +103,7 @@ namespace TBH.CQ.Platform
             get
             {
                 var client = ClientPosition;
-                return new Vector2(client.x, Screen.height - client.y);
+                return ShellUiUtil.ClientToUnityScreen(client);
             }
         }
 

@@ -313,21 +313,25 @@ namespace TBH.CQ.UI
                 return;
 
             var anchorRect = ShellUiUtil.RectTransformToScreenRect(anchor);
+            LayoutAtAnchorRect(ui, anchorRect, style);
+        }
+
+        public static void LayoutAtAnchorRect(Built ui, RectInt anchorRect, CqPopupStyle style)
+        {
+            if (ui?.Panel == null || anchorRect.width <= 0 || anchorRect.height <= 0)
+                return;
+
             var anchorTopY = anchorRect.y;
             var popSize = GetPopupSize(style, anchorTopY);
+            var bounds = GetPopupBounds();
+            popSize = ClampPopupSizeToBounds(popSize, bounds);
             ui.Panel.sizeDelta = popSize;
             ui.Panel.anchorMin = ui.Panel.anchorMax = new Vector2(0f, 1f);
             ui.Panel.pivot = new Vector2(0f, 1f);
 
-            var anchorTopCenterX = anchorRect.x + anchorRect.width * 0.5f;
-            float desiredX;
-            if (style == CqPopupStyle.SmallRight)
-                desiredX = anchorTopCenterX + AnchorGap;
-            else
-                desiredX = anchorTopCenterX - popSize.x * 0.25f;
-
-            var desiredY = anchorTopY - AnchorGap - popSize.y;
-            ui.Panel.anchoredPosition = ClampPopupTopLeftClient(desiredX, desiredY, popSize, anchorTopY);
+            var x = ResolvePopupX(anchorRect, style, popSize.x, bounds);
+            var y = ResolvePopupY(anchorRect, popSize.y, bounds);
+            ui.Panel.anchoredPosition = ShellUiUtil.ClientTopLeftToOverlayLocal(x, y);
         }
 
         /// <summary>
@@ -367,6 +371,68 @@ namespace TBH.CQ.UI
             ShellPlatform.UseNativeDesktopShell
                 ? GetStripTopClientY() + Margin
                 : Margin;
+
+        public static float VisibleTopMinClientY() => GetVisibleTopMinClientY();
+
+        static Rect GetPopupBounds()
+        {
+            var left = Margin;
+            var top = GetVisibleTopMinClientY();
+            var width = Mathf.Max(Screen.width - Margin * 2f, 120f);
+            var height = Mathf.Max(Screen.height - top - Margin, 96f);
+            return new Rect(left, top, width, height);
+        }
+
+        static Vector2 ClampPopupSizeToBounds(Vector2 preferredSize, Rect bounds)
+        {
+            var clampedW = Mathf.Clamp(preferredSize.x, 120f, bounds.width);
+            var clampedH = Mathf.Clamp(preferredSize.y, 96f, bounds.height);
+            return new Vector2(clampedW, clampedH);
+        }
+
+        static float ResolvePopupX(RectInt anchorRect, CqPopupStyle style, float popupWidth, Rect bounds)
+        {
+            var leftCandidate = anchorRect.x - AnchorGap - popupWidth;
+            var rightCandidate = anchorRect.xMax + AnchorGap;
+            var centerCandidate = anchorRect.x + (anchorRect.width - popupWidth) * 0.5f;
+
+            if (style == CqPopupStyle.SmallRight)
+            {
+                if (CanFitX(rightCandidate, popupWidth, bounds))
+                    return rightCandidate;
+                if (CanFitX(leftCandidate, popupWidth, bounds))
+                    return leftCandidate;
+            }
+            else
+            {
+                if (CanFitX(leftCandidate, popupWidth, bounds))
+                    return leftCandidate;
+                if (CanFitX(rightCandidate, popupWidth, bounds))
+                    return rightCandidate;
+            }
+
+            return Mathf.Clamp(centerCandidate, bounds.xMin, bounds.xMax - popupWidth);
+        }
+
+        static float ResolvePopupY(RectInt anchorRect, float popupHeight, Rect bounds)
+        {
+            var aboveCandidate = anchorRect.y - AnchorGap - popupHeight;
+            var belowCandidate = anchorRect.yMax + AnchorGap;
+
+            if (CanFitY(aboveCandidate, popupHeight, bounds))
+                return aboveCandidate;
+            if (CanFitY(belowCandidate, popupHeight, bounds))
+                return belowCandidate;
+
+            var centerCandidate = anchorRect.y + (anchorRect.height - popupHeight) * 0.5f;
+            return Mathf.Clamp(centerCandidate, bounds.yMin, bounds.yMax - popupHeight);
+        }
+
+        static bool CanFitX(float x, float width, Rect bounds) =>
+            x >= bounds.xMin && x + width <= bounds.xMax;
+
+        static bool CanFitY(float y, float height, Rect bounds) =>
+            y >= bounds.yMin && y + height <= bounds.yMax;
 
         static Vector2 GetPopupSize(CqPopupStyle style, float anchorTopClientY)
         {

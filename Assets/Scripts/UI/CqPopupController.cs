@@ -15,6 +15,8 @@ namespace TBH.CQ.UI
         CqPickable _anchor;
         CqPopupStyle _style;
         bool _open;
+        bool _hasOverrideAnchor;
+        RectInt _overrideAnchorClientRect;
 
         public bool IsOpen => _open;
 
@@ -23,6 +25,18 @@ namespace TBH.CQ.UI
             if (!_open || _ui?.Panel == null)
                 return false;
             return RectTransformUtility.RectangleContainsScreenPoint(_ui.Panel, screenPos, null);
+        }
+
+        public bool TryGetPanelClientRect(out RectInt rect)
+        {
+            if (!_open || _ui?.Panel == null)
+            {
+                rect = default;
+                return false;
+            }
+
+            rect = ShellUiUtil.RectTransformToScreenRect(_ui.Panel);
+            return rect.width > 0 && rect.height > 0;
         }
 
         public bool TryHandleDesktopClick(Vector2 screenPos)
@@ -82,11 +96,18 @@ namespace TBH.CQ.UI
 
         public void OpenFor(CqPickable pickable)
         {
+            OpenFor(pickable, default);
+        }
+
+        public void OpenFor(CqPickable pickable, RectInt anchorClientRect)
+        {
             if (_ui == null || pickable == null)
                 return;
 
             _anchor = pickable;
             _style = pickable.PopupStyle;
+            _overrideAnchorClientRect = anchorClientRect;
+            _hasOverrideAnchor = anchorClientRect.width > 0 && anchorClientRect.height > 0;
             _ui.TitleLabel.text = pickable.PopupTitle;
             _ui.BodyLabel.text = pickable.PopupBody;
             CqPopupBuilder.ApplyStyle(_ui, _style);
@@ -98,7 +119,10 @@ namespace TBH.CQ.UI
             transform.SetAsLastSibling();
 
             Canvas.ForceUpdateCanvases();
-            CqPopupBuilder.LayoutAtAnchor(_ui, _canvas, pickable.RectTransform, _style);
+            if (_hasOverrideAnchor)
+                LayoutAtOverrideAnchor();
+            else
+                CqPopupBuilder.LayoutAtAnchor(_ui, _canvas, pickable.RectTransform, _style);
             NotifyGameplayHooks(pickable);
             CqOverlayPassthrough.Refresh();
             var p = _ui.Panel.anchoredPosition;
@@ -112,6 +136,7 @@ namespace TBH.CQ.UI
                 return;
             _open = false;
             _anchor = null;
+            _hasOverrideAnchor = false;
             gameObject.SetActive(false);
             CqOverlayPassthrough.Refresh();
         }
@@ -128,7 +153,17 @@ namespace TBH.CQ.UI
                 return;
             if (_ui.DragHandle != null && _ui.DragHandle.IsDragging)
                 return;
-            CqPopupBuilder.LayoutAtAnchor(_ui, _canvas, _anchor.RectTransform, _style);
+            if (_hasOverrideAnchor)
+                LayoutAtOverrideAnchor();
+            else
+                CqPopupBuilder.LayoutAtAnchor(_ui, _canvas, _anchor.RectTransform, _style);
+        }
+
+        void LayoutAtOverrideAnchor()
+        {
+            if (_ui?.Panel == null || !_hasOverrideAnchor)
+                return;
+            CqPopupBuilder.LayoutAtAnchorRect(_ui, _overrideAnchorClientRect, _style);
         }
 
         static void NotifyGameplayHooks(CqPickable pickable)

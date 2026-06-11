@@ -95,6 +95,8 @@ namespace TBH.CQ.Platform
 #if !UNITY_STANDALONE_WIN && !UNITY_EDITOR_WIN
             return;
 #else
+            WinClientArea.RefreshIfNeeded();
+
             if (!_attached)
             {
                 if (_attachRetries++ < 120)
@@ -105,6 +107,17 @@ namespace TBH.CQ.Platform
             if (_captureAll || _stageTopY < 1f)
             {
                 SetClickThrough(false);
+                return;
+            }
+
+            if (WinMouseInput.IsLeftHeld() && TryGetCursorClient(out var holdPt) &&
+                PointInBlockRects(holdPt.X, holdPt.Y, _blockRects))
+            {
+                if (_lastPass)
+                {
+                    _lastPass = false;
+                    SetClickThrough(false);
+                }
                 return;
             }
 
@@ -131,7 +144,9 @@ namespace TBH.CQ.Platform
             if (!_loggedAttach)
             {
                 _loggedAttach = true;
-                CqStandaloneDiag.Write($"[WinPassthrough] stage_top_y={stageTopY:F0}");
+                CqStandaloneDiag.Write(
+                    $"[WinPassthrough] stage_top_y={stageTopY:F0} " +
+                    $"client={WinClientArea.Width}x{WinClientArea.Height} unity={Screen.width}x{Screen.height}");
             }
         }
 
@@ -182,6 +197,18 @@ namespace TBH.CQ.Platform
             _attached = true;
             SetClickThrough(false);
             CqStandaloneDiag.Write($"[WinPassthrough] attached hwnd={hwnd.ToInt64()}");
+#endif
+        }
+
+        bool TryGetCursorClient(out Point pt)
+        {
+            pt = default;
+#if UNITY_STANDALONE_WIN || UNITY_EDITOR_WIN
+            if (_hwnd == IntPtr.Zero || !GetCursorPos(out pt))
+                return false;
+            return ScreenToClient(_hwnd, ref pt);
+#else
+            return false;
 #endif
         }
 
